@@ -106,7 +106,7 @@ const readCfg = () => {
 };
 const lockModel = p => { $("model").disabled = p === "anthropic"; if (p === "anthropic") $("model").value = (typeof MALI !== "undefined" && MALI.model) || CLAUDE; };
 function fillCfg() {
-  const c = readCfg(), p = c.provider || "gemini";
+  const c = readCfg(), p = c.provider || "anthropic";
   $("prov").innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
   $("prov").value = p;
   $("url").value = c.url || PROVIDERS[p].url;
