@@ -1428,7 +1428,6 @@ async function learnAfter(text) {
 // ٢) وإلّا Whisper على جهاز المحاسب نفسه (transformers.js): بينزل مرّة وحدة وبعدها بيشتغل بدون نت
 // =====================================================================
 const MAX_REC = 300;   // ponytail: أطول تسجيل 5 دقايق
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR_OFF = "maliai.sr.off";   // إذا تفريغ المتصفّح فشل مرّة بهالجهاز، ما بنرجع نجرّبه
 const ASR_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
 // مع كرت شاشة (WebGPU): large-v3-turbo، أدقّ بكثير بالعربي والأرقام (~560 ميجا مرّة وحدة)؛ بدونه: small على المعالج (~250 ميجا)
@@ -1438,12 +1437,13 @@ const JUNK = /نانسي قنقر|اشترك(وا)? (في|ب)القناة|لا �
 let rec = null;
 const setC = (t, busy = false) => { $("cstatus").textContent = t; $("cstatus").classList.toggle("busy", busy); };
 const winH = " اكبس بمربّع الكتابة واضغط Win + H، وويندوز بيكتب كلامك مجّاناً.";
-const srOff = () => { try { return !!localStorage.getItem(SR_OFF); } catch (e) { return false; } };
+const inBrowser = () => !inHost || !!(typeof Office !== "undefined" && Office.context && Office.PlatformType && Office.context.platform === Office.PlatformType.OfficeOnline);
+const srOff = () => { try { return !inBrowser() && !!localStorage.getItem(SR_OFF); } catch (e) { return false; } };
 
 // إكسل على النت بيطلب إذن المايك أوّل مرّة، وبعد أوّل موافقة لازم اللوحة تعيد تحميل
 async function micAllowed() {
   await ensureHost();
-  if (inHost && typeof Office !== "undefined" && Office.context && Office.context.platform === Office.PlatformType.OfficeOnline && Office.devicePermission) {
+  if (inHost && inBrowser() && Office.devicePermission) {
     if (await Office.devicePermission.requestPermissions([Office.DevicePermissionType.microphone])) {
       try { sessionStorage.setItem("maliai.mic", "1"); } catch (e) {}
       location.reload();
@@ -1469,13 +1469,7 @@ const runTimer = me => setInterval(() => {
   if (s >= MAX_REC) stopRec();
 }, 250);
 
-// أيّ محرّك؟ الأقوى Whisper على كرت الشاشة مع كاشف الكلام (نفس طريقة RealtimeSTT وWhisperLive على GitHub):
-// كل جملة بتنكتب مرّة وحدة بعد ما تخلّصها، بالتنقيط ومرتّبة. أوّل مرّة بس (Whisper لسّا ما نزل) بنستعمل Google وبننزّله بالخلفية
-const ASR_READY = "maliai.asr.ready";
-const asrReady = () => { try { return !!localStorage.getItem(ASR_READY); } catch (e) { return false; } };
-const warmWhisper = () => whisper(null).then(() => { try { localStorage.setItem(ASR_READY, "1"); } catch (e) {} }).catch(() => {});
-let gpuCheck = null;
-const hasGpu = () => gpuCheck || (gpuCheck = (async () => { try { return !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) { return false; } })());
+const warmWhisper = () => whisper(null).catch(() => {});
 let micStarting = false;   // كبستين ورا بعض وهو بيجهّز ما بيفتحوا تسجيلين
 async function startRec() {
   if (micStarting) return;
@@ -1483,9 +1477,7 @@ async function startRec() {
   try {
     try { if (!(await micAllowed())) return; }
     catch (e) { setC("إكسل مانع المايك عن الإضافة." + winH); return; }
-    const gpu = await hasGpu();
-    if (gpu && asrReady()) return await startVad();
-    if (SR && !srOff()) { if (gpu) warmWhisper(); return startLive(); }
+    if (MaliSpeech.supported() && !srOff()) return await startLive();
     await startVad();
   } finally { micStarting = false; }
 }
@@ -1500,14 +1492,13 @@ async function startVad() {
   setC("بجهّز المايك…", true);
   try { await lib("ort"); await lib("vad"); }
   catch (e) { return startLocal(); }   // كاشف الكلام ما نزل: بنسجّل كلّه وبنفرّغه مرّة وحدة بالآخر
-  warmWhisper();   // بيحمّل المحرّك (أو بينزّله أوّل مرّة) وإنت بتحكي
   try {
     me.vad = await vad.MicVAD.new({
       model: "v5", baseAssetPath: VAD_ASSETS, onnxWASMBasePath: ORT_ASSETS,
       positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35,
       redemptionMs: 700, minSpeechMs: 250, preSpeechPadMs: 300, submitUserSpeechOnPause: true,
       ...(vadTestStream ? { getStream: vadTestStream } : {}),
-      onSpeechStart: () => hint("بسمعك…"),
+      onSpeechStart: () => hint("محرّك جهازك بيسمعك…"),
       onSpeechEnd: audio => {
         me.busy++; hint("بكتب الجملة…");
         me.chain = me.chain.then(async () => {
@@ -1521,10 +1512,10 @@ async function startVad() {
       }
     });
   } catch (e) {
-    setC((e && e.name === "NotFoundError" ? "ما لقيت مايك. تأكّد إنّ مايك السمّاعة هو المختار بإعدادات الصوت بويندوز، أو"
-      : "إكسل مانع المايك عن الإضافات بهالجهاز، وما في مكتبة بتقدر تتخطّى هاد.") + winH + ` (${(e && e.name) || e})`);
+    setC(e && e.name === "NotFoundError" ? NO_MIC : "إكسل مانع المايك عن الإضافات بهالجهاز، وما في مكتبة بتقدر تتخطّى هاد." + winH + ` (${(e && e.name) || e})`);
     return;
   }
+  warmWhisper();
   me.stop = async cancel => {
     if (cancel) me.cancelled = true;
     await me.vad.pause();   // آخر جملة لسّا بتنحكى بتنبعت للتفريغ
@@ -1543,55 +1534,29 @@ async function startVad() {
   me.timer = runTimer(me);
   rec = me;
   me.vad.start();
-  setRecUI(true, "بسمعك… والكلام بينكتب بعد كل جملة"); setC("");
+  setRecUI(true, "محرّك جهازك بيسمعك… والكلام بينكتب بعد كل جملة"); setC("");
 }
 
 // ---------- ١) تفريغ المتصفّح ----------
-function startLive() {
-  const sr = new SR(), a = $("ask"), base = a.value.trim();
-  const me = { sr, t0: Date.now(), started: Date.now(), quick: 0, langs: ["ar-JO", "ar-SA", "ar"], done: false, cancel: false };
-  let done = "", cur = "", err = "";   // done: الجلسات اللي خلصت، cur: الجلسة هلّق (بتنبني من جديد مع كل نتيجة)
-  sr.lang = me.langs.shift(); sr.continuous = true; sr.interimResults = true;
-  sr.onresult = e => {
-    cur = MaliSpeech.session(e.results);
-    me.heard = true;
-    a.value = [base, MaliSpeech.join(done, cur)].filter(Boolean).join(" ");
-  };
-  sr.onerror = e => { err = e.error; };
-  sr.onend = () => {
-    done = MaliSpeech.join(done, cur); cur = "";
-    const final = done;
-    // بيوقف لحاله بعد سكتة: بنرجّع نشغّله لحدّ ما المحاسب يكبس «خلّصت»
-    if (!me.done) {
-      if (err === "language-not-supported" && me.langs.length) { sr.lang = me.langs.shift(); err = ""; }
-      const quickEnd = Date.now() - me.started < 1500 && !me.heard;
-      me.quick = quickEnd ? me.quick + 1 : 0;
-      const fatal = ["not-allowed", "service-not-allowed", "network", "audio-capture", "language-not-supported"].includes(err);
-      if (!fatal && me.quick < 3 && Date.now() - me.t0 < MAX_REC * 1000) {
-        err = ""; me.heard = false; me.started = Date.now();
-        try { sr.start(); return; } catch (e) {}
-      }
-      if (!err && me.quick >= 3) err = "ends-at-once";
-    }
-    if (rec === me) rec = null;
-    clearInterval(me.timer);
-    setRecUI(false);
-    if (me.cancel) { a.value = base; setC("انلغى التسجيل."); return; }
-    a.value = [base, final.trim()].filter(Boolean).join(" ");
-    // تفريغ المتصفّح مش شغّال هون (زي إكسل الكمبيوتر): من هلّق Whisper على الجهاز
-    if (err && err !== "no-speech" && err !== "aborted" && !final.trim()) {
-      try { localStorage.setItem(SR_OFF, err); } catch (e) {}
-      setC(`تفريغ المتصفّح مش شغّال هون (${err})، بشغّلك محرّك الصوت اللي على جهازك.`);
-      startVad();
-      return;
-    }
-    if (!final.trim()) setC("ما سمعت كلام واضح، جرّب كمان مرّة.");
-    else { a.focus(); setC("انكتب كلامك. راجعه وابعت."); }
-  };
+const NO_SERVICE = ["network", "service-not-allowed", "language-not-supported", "no-answer"];
+const NO_MIC = "ما لقيت مايك على هالكمبيوتر. احكي من تلفونك: اكبس أيقونة التلفون جنب المايك. وإذا السمّاعة موصولة، اختار مايكها من إعدادات الصوت بويندوز.";
+async function startLive() {
+  const a = $("ask"), base = a.value.trim(), put = t => { a.value = [base, t].filter(Boolean).join(" "); };
+  const ear = MaliSpeech.listen({ onText: put, patience: 8000 });
+  const me = { t0: Date.now(), stop: cancel => cancel ? ear.cancel() : ear.stop() };
   me.timer = runTimer(me);
   rec = me;
-  sr.start();
-  setRecUI(true, "بسمعك… والكلام بينكتب فوق"); setC("");
+  setRecUI(true, "بسمعك… احكي جملة وحدة"); setC("");
+  const got = await ear.ended;
+  if (rec === me) rec = null;
+  clearInterval(me.timer);
+  setRecUI(false);
+  put(got.text);
+  if (got.cancelled) { setC("انلغى التسجيل."); return; }
+  if (got.text) { a.focus(); setC(got.unsure ? "الجملة ما تأكّدت للآخر. راجعها منيح قبل ما تبعت." : "انكتب كلامك. راجعه وابعت، أو اكبس المايك وكمّل."); return; }
+  if (NO_SERVICE.includes(got.error) && !inBrowser()) try { localStorage.setItem(SR_OFF, got.error); } catch (e) {}
+  if (NO_SERVICE.includes(got.error) || got.error === "not-allowed") return startVad();
+  setC(got.error === "audio-capture" ? NO_MIC : MaliSpeech.problem(got.error));
 }
 
 // ---------- ٢) Whisper على الجهاز، بـ Worker عشان اللوحة ما تعلق وهو بيشتغل ----------
@@ -1670,8 +1635,7 @@ async function startLocal() {
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch (e) {
-    setC((e.name === "NotFoundError" ? "ما لقيت مايك. تأكّد إنّ مايك السمّاعة هو المختار بإعدادات الصوت بويندوز، أو"
-      : "إكسل مانع المايك عن الإضافات بهالجهاز، وما في مكتبة بتقدر تتخطّى هاد.") + winH + ` (${e.name})`);
+    setC(e.name === "NotFoundError" ? NO_MIC : "إكسل مانع المايك عن الإضافات بهالجهاز، وما في مكتبة بتقدر تتخطّى هاد." + winH + ` (${e.name})`);
     return;
   }
   whisper(null).catch(() => {});   // بيبلّش ينزّل المحرّك وإنت بتحكي
@@ -1699,7 +1663,7 @@ async function startLocal() {
   me.timer = runTimer(me);
   rec = me;
   mr.start(250);
-  setRecUI(true, "بسمعك… اكبس المايك لمّا تخلّص"); setC("");
+  setRecUI(true, "محرّك جهازك بيسمعك… اكبس المايك لمّا تخلّص"); setC("");
 }
 
 function stopRec(cancel = false) {

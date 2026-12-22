@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="pair.js?v=20261108"></script>
+<script src="pair.js?v=20261222"></script>
 <style>
 :root{ --bg:#ffffff; --bg2:#f3f6f4; --fg:#18201b; --fg2:#5b6660; --line:#dde3df; --accent:#107c41; --accent2:#0d6435; --tint:#e6f3eb; --err:#c0392b; --rec:#d23a2a; }
 @media (prefers-color-scheme: dark){ :root{ --bg:#161b18; --bg2:#202722; --fg:#e8eee9; --fg2:#a0aca5; --line:#343d37; --accent:#2ea866; --accent2:#3cc078; --tint:#1c3326; --err:#ff7b6b; --rec:#ff6a5a; } }
@@ -61,8 +61,8 @@ button:disabled{ opacity:.45; }
 <input id="shoot" type="file" accept="image/*" capture="environment" hidden>
 <input id="pick" type="file" accept="image/*" multiple hidden>
 <ul id="photos" aria-live="polite"></ul>
-<textarea id="text" placeholder="اكبس المايك واحكي، أو اكبس 🎤 بلوحة المفاتيح"></textarea>
-<p class="hint" id="hint">بعد ما تخلّص، اكبس «ابعت للكمبيوتر» والكلام بيطلع بمربّع الطلب هناك.</p>
+<textarea id="text" placeholder="اكبس المايك واحكي جملة، أو استعمل المايك اللي بلوحة المفاتيح"></textarea>
+<p class="hint" id="hint">كلّ كبسة جملة. راجع الكلام، وبعدها اكبس «ابعت للكمبيوتر»، وبيطلع بمربّع الطلب هناك.</p>
 <div class="bar">
   <button id="mic" type="button" aria-label="احكي" aria-pressed="false">
     <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
@@ -111,10 +111,9 @@ const NO_PC = "انبعت، بس الكمبيوتر ما ردّ. تأكّد إن
 })();
 
 $("send").onclick = async () => {
-  stopMic();
   const text = $("text").value.trim();
   if (!text || !link) return;
-  $("send").disabled = true;
+  $("send").disabled = $("mic").disabled = true;
   say("ببعت…");
   try {
     let ok = true;
@@ -122,9 +121,9 @@ $("send").onclick = async () => {
     if (ok) { $("text").value = ""; say("✓ وصل للكمبيوتر. راجعه هناك وابعت.", "on"); }
     else say(NO_PC, "bad");
   } catch (e) { say("ما وصل: " + (e.message || e) + ". جرّب كمان مرّة.", "bad"); }
-  finally { $("send").disabled = false; }
+  finally { $("send").disabled = $("mic").disabled = false; }
 };
-$("clear").onclick = () => { $("text").value = ""; $("text").focus(); };
+$("clear").onclick = () => { if (ear) ear.cancel(); $("text").value = ""; $("text").focus(); };
 
 // صور الفواتير: بتتشفّر هون وبتنزل على تبويب الفواتير بالكمبيوتر وبتتفرّغ لحالها.
 // بتنبعت بدقّة عالية (لحدّ ١٢ ميغابكسل): الكمبيوتر بيعمل منها الصفحة كاملة + أجزاء مكبّرة عشان الأرقام الصغيرة تنقرا صح
@@ -197,34 +196,25 @@ async function sendNow(files) {
 }
 
 // مايك التلفون: تفريغ المتصفّح نفسه (مجّاني)، والكلام بينكتب وإنت بتحكي
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null;
-if (!SR) { $("mic").hidden = true; $("hint").textContent = "اكبس 🎤 بلوحة المفاتيح واحكي، وبعدين «ابعت للكمبيوتر»."; }
-const stopMic = () => { if (rec) { rec.stopped = true; rec.sr.stop(); } };
-$("mic").onclick = () => {
-  if (rec) { stopMic(); return; }
-  const sr = new SR(), base = $("text").value.trim();
-  const me = rec = { sr, stopped: false, done: "", cur: "", quick: 0, started: Date.now(), heard: false };
-  const show = () => { $("text").value = [base, MaliSpeech.join(me.done, me.cur)].filter(Boolean).join(" "); };
-  sr.lang = "ar-JO"; sr.continuous = true; sr.interimResults = true;
-  // النصّ بينبني من جديد مع كل نتيجة (أندرويد بيرجّع الجملة كلّها كل مرّة)، فما بيتكرّر
-  sr.onresult = e => { me.cur = MaliSpeech.session(e.results); me.heard = true; show(); };
-  sr.onerror = e => {
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-      me.stopped = true;
-      say("التلفون مانع المايك عن الصفحة. اسمحله من إعدادات المتصفّح، أو استعمل 🎤 بلوحة المفاتيح.", "bad");
-    }
-  };
-  sr.onend = () => {
-    me.done = MaliSpeech.join(me.done, me.cur); me.cur = ""; show();
-    // التلفون بيوقف بعد كل سكتة: منرجّع نسمع لحدّ ما تكبس المايك (إلّا إذا بيسكّر فوراً كل مرّة)
-    me.quick = Date.now() - me.started < 1500 && !me.heard ? me.quick + 1 : 0;
-    if (!me.stopped && me.quick < 3) { me.heard = false; me.started = Date.now(); try { sr.start(); return; } catch (x) {} }
-    if (rec === me) rec = null;
-    $("mic").setAttribute("aria-pressed", "false");
-  };
-  sr.start();
-  $("mic").setAttribute("aria-pressed", "true");
+let ear = null;
+if (!MaliSpeech.supported()) { $("mic").hidden = true; $("hint").textContent = "احكي بالمايك اللي بلوحة المفاتيح، راجع الكلام، وبعدها اكبس «ابعت للكمبيوتر»."; }
+const setHearing = on => {
+  $("mic").setAttribute("aria-pressed", on);
+  $("mic").setAttribute("aria-label", on ? "وقّف السماع" : "احكي");
+  $("text").readOnly = on; $("send").disabled = on;
+};
+$("mic").onclick = async () => {
+  if (ear) { ear.stop(); return; }
+  const base = $("text").value.trim(), put = t => { $("text").value = [base, t].filter(Boolean).join(" "); };
+  ear = MaliSpeech.listen({ onText: put });
+  setHearing(true); say("بسمعك… احكي جملة وحدة.", "on");
+  const got = await ear.ended;
+  ear = null; setHearing(false);
+  if (got.cancelled) { say("انلغى السماع."); return; }
+  put(got.text);
+  if (got.error) say(MaliSpeech.problem(got.error), "bad");
+  else if (got.unsure) say("الجملة ما تأكّدت للآخر. راجعها منيح قبل ما تبعت.", "bad");
+  else say("انكتبت. راجعها، وكمّل بكبسة ثانية أو ابعت.", "on");
 };
 </script>
 </body>

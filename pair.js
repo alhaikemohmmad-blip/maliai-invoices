@@ -121,7 +121,7 @@ const MaliPair = (() => {
 // وبيعيد آخر جملة لمّا يرجع يشتغل بعد السكتة. فمنبني النصّ من جديد مع كل نتيجة، وما منلزّق المكرّر
 const MaliSpeech = (() => {
   const clean = s => String(s || "").replace(/\s+/g, " ").trim();
-  // نصّ الجلسة من كل نتائجها: نتيجة بتبدأ بالّي قبلها (أو العكس) هي نفس الجملة بس أطول، فمنخلّي الأطول
+  const engine = () => window.SpeechRecognition || window.webkitSpeechRecognition;
   function session(results) {
     const segs = [];
     for (let i = 0; i < results.length; i++) {
@@ -133,16 +133,78 @@ const MaliSpeech = (() => {
     }
     return segs.join(" ");
   }
-  // جلسة جديدة على النصّ المحفوظ بدون تكرار آخره، ولو أوّلها نفس آخر كلمات المحفوظ منشيل التداخل
-  function join(done, add) {
-    done = clean(done); add = clean(add);
-    if (!add) return done;
-    if (!done) return add;
-    if (done.endsWith(add)) return done;
-    const d = done.split(" "), w = add.split(" ");
-    for (let k = Math.min(d.length, w.length); k > 0; k--)
-      if (d.slice(-k).join(" ") === w.slice(0, k).join(" ")) return clean(done + " " + w.slice(k).join(" "));
-    return done + " " + add;
+  const isSure = r => r.isFinal && r[0] && r[0].confidence > 0;
+  function split(results) {
+    const all = Array.from(results), finals = all.filter(r => r.isFinal), sure = finals.filter(isSure);
+    const settled = sure.length ? sure : finals;
+    return { settled: session(settled), shown: session([...settled, ...all.filter(r => !r.isFinal)]) };
   }
-  return { session, join };
+  const PROBLEMS = {
+    "not-allowed": "ما في إذن للمايك. اكبس على القفل جنب الرابط، واسمح للميكروفون، وجرّب كمان مرّة.",
+    "service-not-allowed": "المتصفّح مانع خدمة التفريغ. افتح الصفحة بكروم، وعلى آيفون شغّل الإملاء من إعدادات لوحة المفاتيح.",
+    "no-speech": "ما وصل صوت. قرّب من المايك وجرّب كمان مرّة.",
+    "audio-capture": "ما في مايك شغّال على هالجهاز، أو برنامج ثاني ماسكه.",
+    network: "خدمة التفريغ ما ردّت. تأكّد من النت، وإذا ضلّت هيك افتح الصفحة بكروم.",
+    "language-not-supported": "تفريغ العربي مش متاح بهالمتصفّح. افتح الصفحة بكروم.",
+    aborted: "انقطع السماع قبل ما يخلص. اكبس المايك وجرّب كمان مرّة.",
+    unsupported: "هالمتصفّح ما فيه تفريغ صوت. افتح الصفحة بكروم.",
+    "no-answer": "خدمة التفريغ ما اشتغلت بهالمتصفّح. افتح الصفحة بكروم."
+  };
+  const problem = code => PROBLEMS[code] || `صار خطأ بالسماع (${code}). جرّب كمان مرّة.`;
+  function listen({ onText = () => {}, langs = ["ar-JO", "ar-SA", "ar"], patience = 0, stopWait = 4000 } = {}) {
+    const Speech = engine(), left = [...langs];
+    let sr = null, heard = { settled: "", shown: "" }, error = "", over = false, stopping = false, began = 0, awake = 0, late = 0, done;
+    const ended = new Promise(ok => { done = ok; });
+    const finish = answer => {
+      if (over) return;
+      over = true;
+      clearTimeout(awake); clearTimeout(late);
+      done(answer);
+    };
+    const drop = () => { try { sr.abort(); } catch (e) {} };
+    const settle = () => {
+      if (heard.settled) finish({ text: heard.settled });
+      else if (error) finish({ text: "", error });
+      else if (heard.shown) finish({ text: heard.shown, unsure: true });
+      else finish({ text: "", error: !stopping && Date.now() - began < 1500 ? "no-answer" : "no-speech" });
+    };
+    const begin = () => {
+      const mine = sr = new Speech(), live = () => !over && sr === mine;
+      error = ""; began = Date.now();
+      mine.lang = left.shift(); mine.continuous = false; mine.interimResults = true; mine.maxAlternatives = 3;
+      mine.onstart = () => clearTimeout(awake);
+      mine.onresult = e => {
+        if (!live()) return;
+        clearTimeout(awake);
+        heard = split(e.results);
+        onText(heard.shown);
+      };
+      mine.onerror = e => { if (live()) error = e.error || "unknown"; };
+      mine.onend = () => {
+        if (!live()) return;
+        if (error === "language-not-supported" && left.length && !stopping) return begin();
+        settle();
+      };
+      try { mine.start(); } catch (e) { error = "aborted"; settle(); }
+    };
+    if (Speech) {
+      if (patience) awake = setTimeout(() => { finish({ text: "", error: "no-answer" }); drop(); }, patience);
+      begin();
+    } else finish({ text: "", error: "unsupported" });
+    return {
+      ended,
+      stop() {
+        if (over || stopping) return;
+        stopping = true;
+        late = setTimeout(() => { settle(); drop(); }, stopWait);
+        try { sr.stop(); } catch (e) {}
+      },
+      cancel() {
+        if (over) return;
+        finish({ text: "", cancelled: true });
+        drop();
+      }
+    };
+  }
+  return { session, listen, problem, supported: () => !!engine() };
 })();
