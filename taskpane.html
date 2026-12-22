@@ -11,107 +11,133 @@
 <script src="pair.js?v=20261108"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=20261222">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mone.css?v=20261222c">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-paper" viewBox="0 0 24 24"><path d="M6 3h8.5L19 7.5V21H6zM14 3v5h5M9.5 13h6M9.5 17h6"/></symbol>
+  <symbol id="i-talk" viewBox="0 0 24 24"><path d="M4 5.5h16v11h-8.5L7 20v-3.5H4z"/></symbol>
+  <symbol id="i-vault" viewBox="0 0 24 24"><path d="M4 8.5h16V20H4zM3 4h18v4.5H3zM10 12.5h4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-erase" viewBox="0 0 24 24"><path d="M9 19.5l-5-5L14 4.5l6 6-9 9zM9 9.5l6 6M9 19.5h11"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 19h7M15 16l5 5M20 16l-5 5"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5.5-6.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 5L6 18M6 9.5V18h8.5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16.5v-5M12 16.5v-10M17 16.5v-7"/></symbol>
+</svg>
 <header class="top">
-  <div class="brand"><img class="avatar" src="assets/mone-64.png" alt="" width="22" height="22"><b>MONE</b><span>محاسبك جوّا إكسل</span></div>
-  <button id="newchat" class="ghost" type="button" title="بتمسح المحادثة بس، والذاكرة والمسودات بيضلّوا" hidden>محادثة جديدة</button>
+  <img class="face" src="assets/mone-64.png" alt="" width="30" height="30"><b>MONE</b><span class="grow"></span>
+  <button id="newchat" type="button" title="بتمسح المحادثة بس، والذاكرة والمسودات بيضلّوا" hidden>محادثة جديدة</button>
 </header>
-<div class="tabs" role="tablist">
-  <button id="t-inv" role="tab" aria-selected="true" aria-controls="tab-inv">تفريغ الفواتير</button>
-  <button id="t-chat" role="tab" aria-selected="false" aria-controls="tab-chat">مساعد إكسل</button>
-</div>
 
-<section id="tab-chat" role="tabpanel" hidden>
+<section id="tab-chat" role="tabpanel" aria-labelledby="t-chat" hidden>
   <div id="empty">
+    <img class="face" src="assets/mone-192.png" alt="" width="68" height="68">
     <p class="hi">شو بدّك نعمل بالشيت؟</p>
     <p class="sub">اكتب أو احكي بصوتك، وأرفق إكسل أو PDF. الملف بينقرا مرّة وحدة وبتذكّره بكل محادثة.</p>
     <div class="sugg">
-      <button type="button">شيل الألوان والتنسيق من الجدول اللي محدّده</button>
-      <button type="button">احذف الصفوف الفاضية والمكرّرة من شيت المصاريف</button>
-      <button type="button">حط مربّعات صح بعمود «تمّ الدفع»</button>
-      <button type="button">ارسم سهم من خليّة الإجمالي لملاحظة فيها شرح الرقم</button>
-      <button type="button">لخّصلي المصاريف حسب الحساب بجدول ورسم</button>
+      <button type="button"><svg aria-hidden="true"><use href="#i-erase"/></svg><span>شيل الألوان والتنسيق من الجدول اللي محدّده</span></button>
+      <button type="button"><svg aria-hidden="true"><use href="#i-rows"/></svg><span>احذف الصفوف الفاضية والمكرّرة من شيت المصاريف</span></button>
+      <button type="button"><svg aria-hidden="true"><use href="#i-tick"/></svg><span>حط مربّعات صح بعمود «تمّ الدفع»</span></button>
+      <button type="button"><svg aria-hidden="true"><use href="#i-arrow"/></svg><span>ارسم سهم من خليّة الإجمالي لملاحظة فيها شرح الرقم</span></button>
+      <button type="button"><svg aria-hidden="true"><use href="#i-chart"/></svg><span>لخّصلي المصاريف حسب الحساب بجدول ورسم</span></button>
     </div>
   </div>
   <div id="chat"></div>
-  <div class="composer" id="composer">
-    <div id="chips" hidden></div>
-    <textarea id="ask" rows="2" placeholder="اكتب طلبك، أو اكبس المايك واحكي"></textarea>
-    <div id="recbar" hidden>
-      <span class="dot" aria-hidden="true"></span><span id="rectime">0:00</span>
-      <span id="livehint">بسمعك… والكلام بينكتب فوق</span>
-      <button id="reccancel" class="ghost" type="button">إلغاء</button>
-    </div>
-    <div class="tools">
-      <button id="attach" class="icon" type="button" aria-label="أرفق ملف" title="أرفق إكسل أو PDF أو فواتير (أو اسحبها أو الصقها هون). بينقرا مرّة وحدة وبينحفظ بالخزنة">
-        <svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>
-      </button>
-      <button id="mic" class="icon" type="button" aria-label="احكي بدل ما تكتب" aria-pressed="false" title="احكي بدل ما تكتب (مجّاني). اكبس كمان لمّا تخلّص، وEsc للإلغاء">
-        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-      </button>
-      <button id="phone" class="icon" type="button" aria-label="احكي من التلفون" aria-expanded="false" title="احكي من تلفونك، والكلام بيوصل هون">
-        <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
-      </button>
-      <span class="grow"></span>
-      <button id="stop" type="button" hidden>وقّف</button>
-      <button id="send" type="button">ابعت <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-    </div>
-  </div>
   <div id="pairbox" hidden>
     <div class="qr" id="qr"></div>
     <p>صوّر الرمز بكاميرا تلفونك، فبتفتح صفحة مربوطة بهالكمبيوتر. احكي فيها والكلام بيوصل لمربّع الطلب.</p>
     <p>ضيف الصفحة على الشاشة الرئيسية بالتلفون عشان ما تصوّر كل مرّة.</p>
     <p id="pairstate" role="status" aria-live="polite">بستنّى التلفون…</p>
     <div class="row">
-      <button id="pairnew" class="ghost" type="button" title="بيفصل أيّ تلفون مربوط قبل، وبيطلّع رمز جديد">ربط جديد</button>
-      <button id="paircopy" class="ghost" type="button">انسخ الرابط</button>
+      <button id="pairnew" class="soft" type="button" title="بيفصل أيّ تلفون مربوط قبل، وبيطلّع رمز جديد">ربط جديد</button>
+      <button id="paircopy" class="soft" type="button">انسخ الرابط</button>
     </div>
   </div>
-  <input id="cfiles" type="file" multiple hidden>
-  <p id="cstatus" role="status" aria-live="polite"></p>
-  <details id="vault">
-    <summary>🧠 خزنة MONE: ذاكرة ومسودات (<span id="vaultN">0</span>)</summary>
-    <ul id="vaultList"></ul>
-    <small>الذاكرة ملاحظات مرتّبة بصيغة Obsidian ومربوطة ببعض، وكل ملف بترفعه بينقرا مرّة وحدة وبينحفظ مسودة. الاثنين بيضلّوا بين المحادثات على هالجهاز، وMONE بيرجعلهم لحاله. اكبس ✕ لتمسح وحدة.</small>
-    <div class="row">
-      <button id="vexport" type="button">⬇ نزّلها لـ Obsidian</button>
-      <button id="vimport" type="button">⬆ استورد ملاحظات .md</button>
+  <div class="dock">
+    <div class="composer" id="composer">
+      <div id="chips" hidden></div>
+      <textarea id="ask" rows="2" aria-label="طلبك" placeholder="اكتب طلبك، أو اكبس المايك واحكي"></textarea>
+      <div id="recbar" hidden>
+        <span class="dot" aria-hidden="true"></span><span id="rectime">0:00</span>
+        <span id="livehint">بسمعك… والكلام بينكتب فوق</span>
+        <button id="reccancel" class="soft" type="button">إلغاء</button>
+      </div>
+      <div class="tools">
+        <button id="attach" class="icon" type="button" aria-label="أرفق ملف" title="أرفق إكسل أو PDF أو فواتير (أو اسحبها أو الصقها هون). بينقرا مرّة وحدة وبينحفظ بالخزنة"><svg aria-hidden="true"><use href="#i-clip"/></svg></button>
+        <button id="mic" class="icon" type="button" aria-label="احكي بدل ما تكتب" aria-pressed="false" title="احكي بدل ما تكتب (مجّاني). اكبس كمان لمّا تخلّص، وEsc للإلغاء"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
+        <button id="phone" class="icon" type="button" aria-label="احكي من التلفون" aria-expanded="false" title="احكي من تلفونك، والكلام بيوصل هون"><svg aria-hidden="true"><use href="#i-phone"/></svg></button>
+        <span class="grow"></span>
+        <button id="stop" type="button" hidden>وقّف</button>
+        <button id="send" type="button">ابعت</button>
+      </div>
     </div>
-    <input id="vfiles" type="file" accept=".md,text/markdown" multiple hidden>
+    <input id="cfiles" type="file" multiple hidden>
+    <p id="cstatus" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="tab-inv" role="tabpanel" aria-labelledby="t-inv">
+  <label id="drop" class="drop">
+    <input id="files" type="file" multiple hidden>
+    <svg aria-hidden="true"><use href="#i-paper"/></svg>
+    <b>اسحب الفواتير هون أو اكبس للاختيار</b>
+    <small>صور · PDF · Word · Excel · XML الفوترة · أو الصق صورة بـ Ctrl+V</small>
+  </label>
+  <ul id="list"></ul>
+  <button id="clear" class="soft" type="button" hidden>فضّي القائمة</button>
+  <div class="dock">
+    <div class="two">
+      <button id="go" type="button" disabled>فرّغ لإكسل</button>
+      <button id="stopInv" type="button" hidden>وقّف</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="tab-vault" class="page" role="tabpanel" aria-labelledby="t-vault" hidden>
+  <h2>خزنة MONE (<span id="vaultN">0</span>)</h2>
+  <small>الذاكرة ملاحظات مرتّبة بصيغة Obsidian ومربوطة ببعض، وكل ملف بترفعه بينقرا مرّة وحدة وبينحفظ مسودة. الاثنين بيضلّوا بين المحادثات على هالجهاز، وMONE بيرجعلهم لحاله. اكبس ✕ لتمسح وحدة.</small>
+  <div class="row">
+    <button id="vexport" class="soft" type="button">نزّلها لـ Obsidian</button>
+    <button id="vimport" class="soft" type="button">استورد ملاحظات .md</button>
+  </div>
+  <ul id="vaultList"></ul>
+  <input id="vfiles" type="file" accept=".md,text/markdown" multiple hidden>
+</section>
+
+<section id="tab-settings" class="page" role="tabpanel" aria-labelledby="t-settings" hidden>
+  <h2>الإعدادات</h2>
+  <details id="settings">
+    <summary>الإعدادات: المفاتيح</summary>
+    <fieldset>
+      <legend>الذكاء الاصطناعي</legend>
+      <label for="prov">المزوّد</label><select id="prov" dir="ltr"></select>
+      <label for="model">النموذج</label><input id="model" dir="ltr">
+      <label for="url">الرابط</label><input id="url" dir="ltr">
+      <label for="key">المفتاح</label><input id="key" type="password" dir="ltr" autocomplete="off">
+      <label for="budget">حدّ الصرف بالشهر على هالجهاز (دولار)</label><input id="budget" type="number" min="1" step="1" dir="ltr" placeholder="50">
+      <small id="spendNow"></small>
+    </fieldset>
+    <small>المفتاح بينحفظ على جهازك بس، مش بكود الصفحة. الكتابة بالصوت مجّانية وما بدها مفتاح.</small>
+    <button id="save" type="button">احفظ</button>
+    <p id="setstate" role="status" aria-live="polite"></p>
   </details>
 </section>
 
-<section id="tab-inv" role="tabpanel">
-<label id="drop" class="drop">
-  <input id="files" type="file" multiple hidden>
-  <b>اسحب الفواتير هون أو اكبس للاختيار</b>
-  <small>صور · PDF · Word · Excel · XML الفوترة · أو الصق صورة بـ Ctrl+V</small>
-</label>
-<ul id="list"></ul>
-<button id="go" disabled>فرّغ لإكسل</button>
-<button id="stopInv" type="button" hidden>وقّف</button>
-<p id="status" role="status" aria-live="polite"></p>
-<button id="clear" type="button" hidden>فضّي القائمة</button>
-</section>
-
-<details id="settings">
-  <summary>الإعدادات: المفاتيح</summary>
-  <fieldset>
-    <legend>الذكاء الاصطناعي</legend>
-    <label for="prov">المزوّد</label><select id="prov"></select>
-    <label for="model">النموذج</label><input id="model" dir="ltr">
-    <label for="url">الرابط</label><input id="url" dir="ltr">
-    <label for="key">المفتاح</label><input id="key" type="password" dir="ltr" autocomplete="off">
-    <label for="budget">حدّ الصرف بالشهر على هالجهاز (دولار)</label><input id="budget" type="number" min="1" step="1" dir="ltr" placeholder="50">
-    <small id="spendNow"></small>
-  </fieldset>
-  <small>المفتاح بينحفظ على جهازك بس، مش بكود الصفحة. الكتابة بالصوت مجّانية وما بدها مفتاح.</small>
-  <button id="save" type="button">احفظ</button>
-</details>
-<script src="core.js?v=20261222b"></script>
+<nav class="bar" role="tablist" aria-label="أقسام MONE">
+  <button id="t-chat" type="button" role="tab" aria-selected="false" aria-controls="tab-chat"><i><svg aria-hidden="true"><use href="#i-talk"/></svg></i>المساعد</button>
+  <button id="t-inv" type="button" role="tab" aria-selected="true" aria-controls="tab-inv"><i><svg aria-hidden="true"><use href="#i-paper"/></svg></i>الفواتير</button>
+  <button id="t-vault" type="button" role="tab" aria-selected="false" aria-controls="tab-vault"><i><svg aria-hidden="true"><use href="#i-vault"/></svg></i>الخزنة</button>
+  <button id="t-settings" type="button" role="tab" aria-selected="false" aria-controls="tab-settings"><i><svg aria-hidden="true"><use href="#i-gear"/></svg></i>الإعدادات</button>
+</nav>
+<div id="veil" aria-hidden="true"><div><svg><use href="#i-paper"/></svg><span id="veilText">أفلت الفواتير هون</span></div></div>
+<script src="core.js?v=20261222c"></script>
 <script>
 // الأعمدة الجديدة بتنضاف بالآخر عشان الصفوف القديمة بالشيت تضلّ تحت عناوينها
 const INV_HEAD  = ["الملف", "المورّد", "الرقم الضريبي", "رقم الفاتورة", "التاريخ", "العملة", "قبل الضريبة", "الضريبة", "الإجمالي", "ملاحظات المحاسب", "الحساب", "نسبة الضريبة %"];
@@ -146,8 +172,8 @@ function addFiles(files) {
   for (const file of files) {
     if (queue.length >= MAX_FILES) { skipped++; continue; }
     const li = document.createElement("li");
-    li.innerHTML = `<span></span><span class="st">جاهزة</span>`;
-    li.firstChild.textContent = file.name || "صورة ملصوقة";
+    li.innerHTML = `<span class="state"></span><span class="what"><b dir="auto"></b><span class="st">جاهزة</span></span><span class="total"></span>`;
+    li.querySelector("b").textContent = file.name || "صورة ملصوقة";
     $("list").append(li);
     queue.push({ file, li });
   }
@@ -156,7 +182,11 @@ function addFiles(files) {
   $("clear").hidden = !queue.length;
 }
 $("files").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
-takeDropped = files => (!$("tab-inv").hidden ? addFiles : attachFiles)(files);
+takeDropped = files => {
+  if (!$("tab-inv").hidden) return addFiles(files);
+  if ($("tab-chat").hidden) showTab("chat");
+  attachFiles(files);
+};
 sayDropped = text => { if (!$("tab-inv").hidden) setStatus(text); else $("cstatus").textContent = text; };
 $("clear").onclick = () => { queue.length = 0; $("list").innerHTML = ""; addFiles([]); setStatus(""); };
 
@@ -281,6 +311,15 @@ function sameInvoiceBefore(inv, hash) {   // نفس المورّد ورقم ال
 // ---------- التشغيل ----------
 let invAbort = null;
 $("stopInv").onclick = () => { if (invAbort) invAbort.abort(); setStatus("بوقّف…"); };
+function showBooked(li, name, inv, took, doubts) {
+  const part = (tag, text, cls = "") => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; return el; };
+  li.querySelectorAll(".flag").forEach(el => el.remove());
+  li.className = doubts ? "doubt" : "done";
+  li.querySelector("b").textContent = txt(inv.vendor) || "مورّد مش واضح";
+  li.querySelector(".st").replaceChildren(part("bdi", name), ` · ${took}`);
+  li.querySelector(".total").replaceChildren(part("bdi", txt(inv.total)), " ", part("small", txt(inv.currency)));
+  if (doubts) li.querySelector(".what").append(part("span", `${doubts === 1 ? "رقم واحد" : doubts === 2 ? "رقمين" : doubts + " أرقام"} مش أكيد`, "flag"));
+}
 let lastDone = [];   // آخر دفعة انفرّغت (للخلاصة اللي بترجع للتلفون)
 async function runBatch() {
   lastDone = [];
@@ -297,7 +336,7 @@ async function runBatch() {
     while (next < jobs.length && !signal.aborted) {
       const i = next++, { file, li } = jobs[i], st = li.querySelector(".st"), t = performance.now();
       const name = file.name || "صورة ملصوقة";
-      li.className = "";
+      li.className = "busy";
       try {
         const hash = await fileHash(file).catch(() => null);
         const hit = hash && readCache()[hash];
@@ -343,11 +382,10 @@ async function runBatch() {
         }
         results[i] = toRows(name, inv, notes);
         const nd = doubtList(inv).length;
-        st.textContent = `✓ ${txt(inv.vendor) || "؟"} · ${txt(inv.total)} ${txt(inv.currency)} · ${hit ? "من الكاش" : ((performance.now() - t) / 1000).toFixed(1) + " ث"}` +
-          (nd ? ` · ⚠️ ${nd === 1 ? "رقم واحد" : nd === 2 ? "رقمين" : nd + " أرقام"} مش أكيد` : "");
+        showBooked(li, name, inv, hit ? "من الكاش" : ((performance.now() - t) / 1000).toFixed(1) + " ث", nd);
       } catch (e) {
         li.className = "err";
-        st.textContent = "✗ " + (signal.aborted ? "اتوقّف" : (e.message || e));
+        st.textContent = (signal.aborted ? "اتوقّف" : (e.message || e));
         if (e.message === NO_CREDIT) { setStatus(NO_CREDIT); invAbort.abort(); }   // باقي الفواتير رح تفشل كمان، فمنوقف
       }
     }
@@ -362,9 +400,9 @@ async function runBatch() {
     await inTime(rememberInvoices(at, done));
     const nDoubt = done.filter(r => r.doubt).length;
     const nInv = done.length === 1 ? "فاتورة وحدة" : done.length === 2 ? "فاتورتين" : done.length <= 10 ? done.length + " فواتير" : done.length + " فاتورة";
-    setStatus(`✓ انكتبت ${nInv} بـ ${((performance.now() - t0) / 1000).toFixed(1)} ث (شيت «الفواتير» و«البنود»)` +
+    setStatus(`انكتبت ${nInv} بـ ${((performance.now() - t0) / 1000).toFixed(1)} ث (شيت «الفواتير» و«البنود»)` +
       (fromCache ? ` · ${fromCache} من الكاش` : "") + (signal.aborted ? " · وقّفت قبل الباقي" : "") + "." +
-      (nDoubt ? ` ⚠️ ${nDoubt === 1 ? "فاتورة وحدة فيها" : nDoubt + " فواتير فيها"} أرقام مش أكيدة: ملاحظاتها بالأصفر بعمود «ملاحظات المحاسب»، راجعها من الأصل.` : ""));
+      (nDoubt ? ` ${nDoubt === 1 ? "فاتورة وحدة فيها" : nDoubt + " فواتير فيها"} أرقام مش أكيدة: ملاحظاتها بالأصفر بعمود «ملاحظات المحاسب»، راجعها من الأصل.` : ""));
     // اللي انكتبت بتطلع من القائمة، والفاشلة بتضل لإعادة المحاولة
     for (let i = jobs.length - 1; i >= 0; i--) if (results[i]) { jobs[i].li.remove(); queue.splice(queue.indexOf(jobs[i]), 1); }
   } catch (e) {
@@ -398,7 +436,7 @@ async function run() {
 function drainPhone() {
   if (invBusy || !phoneInbox.length) return;
   const room = MAX_FILES - queue.length;
-  if (room <= 0) return setStatus(`📱 في ${phoneInbox.length} صور من التلفون بتستنّى: فرّغ اللي بالقائمة أوّل.`);
+  if (room <= 0) return setStatus(`في ${phoneInbox.length} صور من التلفون بتستنّى: فرّغ اللي بالقائمة أوّل.`);
   addFiles(phoneInbox.splice(0, room));
   run();
 }
@@ -408,7 +446,7 @@ const MALI_PHONE = (files, meta = {}) => {
   phoneInbox.push(...files);
   showTab(false);
   const more = meta.of > 1 && meta.i < meta.of;   // التلفون بيقول كم صورة جاي: منستنّى آخر وحدة عشان دفعة وحدة
-  setStatus(`📱 وصلت ${phoneInbox.length === 1 ? "صورة" : phoneInbox.length + " صور"} من التلفون${more ? `، بستنّى الباقي (${meta.i} من ${meta.of})…` : "، بفرّغها هلّق…"}`);
+  setStatus(`وصلت ${phoneInbox.length === 1 ? "صورة" : phoneInbox.length + " صور"} من التلفون${more ? `، بستنّى الباقي (${meta.i} من ${meta.of})…` : "، بفرّغها هسّا…"}`);
   clearTimeout(phoneTimer);
   phoneTimer = setTimeout(drainPhone, more ? 20000 : 1500);
 };
@@ -1518,7 +1556,7 @@ const undoPart = (s, U, i, h) => s.getRangeByIndexes(U.row + i, U.col, h, U.cols
 const undoSplit = ([i, j, h, w], per) => { const step = Math.max(1, Math.floor(per / w)), out = []; for (let k = 0; k < h; k += step) out.push([i + k, j, Math.min(step, h - k), w]); return out; };
 const UNDO_FMT = { format: { fill: { color: true, pattern: true }, horizontalAlignment: true, verticalAlignment: true, wrapText: true, columnWidth: true, rowHeight: true,
   font: { bold: true, italic: true, color: true, size: true, name: true, underline: true, strikethrough: true }, borders: { color: true, style: true, weight: true } } };
-const UNDO_LABEL = "↩️ تراجع عن تعديلات هالطلب";
+const UNDO_LABEL = "تراجع عن تعديلات هالطلب";
 let undoTurn = null;
 const undoStack = [];
 const undoMutates = (name, a) => name in EXCEL_HANDLERS && !UNDO_SAFE.has(name)
@@ -1863,9 +1901,9 @@ function undoTurnEnd() {
   undoTurn = null;
   if (!cp || !cp.book) return;   // ما تغيّر إشي بالملف
   undoStack.push(cp);
-  if (undoStack.length > MAX_UNDOS) { const old = undoStack.shift(); old.btn.disabled = true; old.btn.textContent = "↩️ قديم، ما بيرجع"; }
+  if (undoStack.length > MAX_UNDOS) { const old = undoStack.shift(); old.btn.disabled = true; old.btn.textContent = "قديم، ما بيرجع"; }
   const d = document.createElement("div"), b = document.createElement("button");
-  d.className = "msg undo"; b.type = "button"; b.className = "ghost"; b.textContent = UNDO_LABEL;
+  d.className = "msg undo"; b.type = "button"; b.textContent = UNDO_LABEL;
   b.title = "بيرجّع الشيتات اللي تغيّرت زي ما كانت قبل هالطلب";
   d.append(b); $("chat").append(d); d.scrollIntoView({ block: "end" });
   cp.btn = b;
@@ -1895,7 +1933,7 @@ async function undoBatch(b, i) {
     for (const c of batch) {
       const r = await undoApply(c);
       lost.push(...r.lost); failed.push(...r.failed);
-      c.btn.textContent = "✓ ترجّع";
+      c.btn.textContent = "ترجّع";
     }
   } catch (e) { failed.push(String(e && e.message || e)); }
   setC("");
@@ -2097,17 +2135,87 @@ async function selectionNote() {
   } catch (e) { return ""; }
 }
 
-function showTab(chat) {
-  $("tab-chat").hidden = !chat; $("tab-inv").hidden = chat; $("newchat").hidden = !chat;
-  $("t-chat").setAttribute("aria-selected", chat); $("t-inv").setAttribute("aria-selected", !chat);
-  if (chat) $("ask").focus();
+const TABS = ["chat", "inv", "vault", "settings"];
+let workTab = "inv";
+function showTab(to) {
+  const tab = to === true ? "chat" : to === false ? "inv" : to;
+  if (tab === "chat" || tab === "inv") workTab = tab;
+  for (const t of TABS) { $("tab-" + t).hidden = t !== tab; $("t-" + t).setAttribute("aria-selected", t === tab); }
+  $("newchat").hidden = tab !== "chat";
+  $("veilText").textContent = tab === "inv" ? "أفلت الفواتير هون" : "أفلت الملفات هون، وبترافق طلبك";
+  $("settings").open = tab === "settings";
+  if (tab === "chat") $("ask").focus();
 }
-$("t-inv").onclick = () => showTab(false);
-$("t-chat").onclick = () => showTab(true);
+for (const t of TABS) $("t-" + t).onclick = () => { $("setstate").textContent = ""; showTab(t); };
+$("settings").addEventListener("toggle", () => {
+  const open = $("settings").open, shown = !$("tab-settings").hidden;
+  if (open && !shown) { showTab("settings"); $("setstate").textContent = readCfg().key ? "" : "حط المفتاح واحفظه، وبعدها بيفتح الشغل."; }
+  if (!open && shown) showTab(workTab);
+});
+$("save").addEventListener("click", () => {
+  const said = $("status").textContent;
+  $("setstate").textContent = said;
+  if (workTab === "chat") $("cstatus").textContent = said;
+});
+$("phone").addEventListener("click", () => { if (!$("pairbox").hidden) $("pairbox").scrollIntoView({ block: "end" }); });
+
+const IS_ACTION = /^[•✓✗] /;
+const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const noEmoji = text => String(text).replace(/(?:\p{Extended_Pictographic}\uFE0F?)+ ?/gu, "");
+const IS_TOTAL = /^\s*(?:ال)?(?:مجموع|اجمالي|إجمالي|total)/i, IS_NUMBER = /^[-+(]?[$€]?\s?[\d٠-٩][\d٠-٩.,٫٬]*\)?\s?(?:%|٪)?$/;
+function paintMessage(d, item) {
+  if (item.cls === "ai") {
+    d.innerHTML = md(item.text);
+    for (const table of d.querySelectorAll("table")) {
+      const rows = [...table.rows], last = rows[rows.length - 1];
+      for (const cell of table.querySelectorAll("td")) {
+        const text = cell.textContent.trim();
+        cell.className = IS_NUMBER.test(text) ? "num" : /^\S{1,16}$/.test(text) ? "whole" : "";
+      }
+      if (rows.length > 2 && IS_TOTAL.test(last.cells[0].textContent)) last.className = "sum";
+      const sheet = document.createElement("div");
+      sheet.className = "sheet"; table.replaceWith(sheet); sheet.append(table);
+    }
+  } else if (item.cls === "me") {
+    const at = item.text.lastIndexOf("\n📎 ");
+    d.textContent = at < 0 ? item.text : item.text.slice(0, at);
+    if (at < 0) return;
+    const files = document.createElement("span"), names = document.createElement("span");
+    files.className = "files"; files.innerHTML = icon("clip"); names.textContent = item.text.slice(at + 4);
+    files.append(names); d.append(files);
+  } else if (item.cls === "step" && IS_ACTION.test(item.text)) {
+    d.className = "line " + { "•": "now", "✓": "ok", "✗": "bad" }[item.text[0]];
+    d.textContent = noEmoji(item.text.slice(2));
+  } else {
+    d.className = item.cls === "step" ? "msg note" : "msg " + item.cls;
+    d.textContent = noEmoji(item.text);
+  }
+}
+function placeMessage(d, item) {
+  if (item.cls === "me") foldSteps();
+  let box = $("chat").lastElementChild;
+  if (item.cls !== "step" || !IS_ACTION.test(item.text)) { $("chat").append(d); return; }
+  if (!box || !box.classList.contains("live")) {
+    box = document.createElement("details");
+    box.className = "msg steps live"; box.open = true; box.innerHTML = "<summary></summary>";
+    $("chat").append(box);
+  }
+  box.append(d);
+}
+function foldSteps() {
+  for (const box of $("chat").querySelectorAll(".steps.live")) {
+    for (const line of box.querySelectorAll(".now")) line.className = "line cut";
+    const n = box.querySelectorAll(".line").length, bad = box.querySelectorAll(".bad, .cut").length;
+    const count = n === 1 ? "خطوة وحدة" : n === 2 ? "خطوتين" : `${n} ${n <= 10 ? "خطوات" : "خطوة"}`;
+    box.classList.remove("live"); box.open = false;
+    box.querySelector("summary").innerHTML = `<span>خلّصت ${count}${bad ? `، ${bad === 1 ? "وحدة" : bad} ما زبطت` : ""}</span>${icon("down")}`;
+  }
+}
+
 
 
 // ---------- إضافة إكسل فوق المحرّك المشترك ----------
-document.onpaste = e => { (!$("tab-inv").hidden ? addFiles : attachFiles)(e.clipboardData.files); };
+document.onpaste = e => { if (e.clipboardData.files.length) takeDropped(e.clipboardData.files); };
 const MALI = {
   host: "Excel",
   system: EXCEL_SYSTEM,
@@ -2119,6 +2227,7 @@ const MALI = {
   pairKey: "maliai.pair",
   defaultAsk: "فرّغ الفواتير المرفقة.",
   notInHost: "الصفحة مش داخل إكسل، فالأدوات ما رح تقدر توصل للملف.",
+  paint: paintMessage, place: placeMessage, drawn: foldSteps,
   showChat: () => showTab(true),
   onPhoneFiles: (files, meta) => MALI_PHONE(files, meta),   // صور الفواتير من التلفون ← تبويب الفواتير
   learn: { scan: scanWritten, settle: settleWritten },

@@ -164,7 +164,7 @@ function overBudget() {
   const b = readCfg().budget, s = readSpend();
   return b && s.usd >= b ? `وصلت حدّ الصرف اللي حطّيته لهالشهر (${usd(s.usd)} من ${usd(b)}). إذا بدّك تكمّل، زيد الحدّ من الإعدادات.` : "";
 }
-const budgetNote = () => { const b = readCfg().budget, s = readSpend(); return b && s.usd >= b * 0.8 ? ` · ⚠️ قرّبت من حدّ الصرف (${usd(s.usd)} من ${usd(b)})` : ""; };
+const budgetNote = () => { const b = readCfg().budget, s = readSpend(); return b && s.usd >= b * 0.8 ? ` · قرّبت من حدّ الصرف (${usd(s.usd)} من ${usd(b)})` : ""; };
 const NO_CREDIT = "خلص رصيد Anthropic، فما قدرت أكمّل. اشحن من console.anthropic.com ← Billing (وإذا بدّك ما يوقف فجأة مرّة ثانية فعّل Auto reload من نفس الصفحة)، وبعدها اكتبلي «كمّل» وبكمّل من مكان ما وقفت.";
 const creditOut = e => /credit balance|purchase credits|billing/i.test(String(e && e.message || e));
 $("prov").onchange = () => {
@@ -419,9 +419,9 @@ const chatParams = (c, messages) => {
 };
 
 const VAULT_LABELS = {
-  vault_search: a => `🧠 بدوّر بالخزنة عن «${a.query}»`, vault_read: a => `🧠 بقرأ ${a.path}${a.from_line > 1 ? " من سطر " + a.from_line : ""}`,
-  vault_write: a => `🧠 ${a.mode === "append" ? "زدت على" : "حفظت"} ${a.path}`, vault_delete: a => `🧠 مسحت ${a.path}`,
-  zoom_image: a => `🔍 بكبّر ${title(String(a.path || ""))}${a.page > 1 ? " صفحة " + a.page : ""}${a.w != null && a.w < 1 ? " (جزء منها)" : ""}`
+  vault_search: a => `بدوّر بالخزنة عن «${a.query}»`, vault_read: a => `بقرأ ${a.path}${a.from_line > 1 ? " من سطر " + a.from_line : ""}`,
+  vault_write: a => `${a.mode === "append" ? "زدت على" : "حفظت"} ${a.path}`, vault_delete: a => `مسحت ${a.path}`,
+  zoom_image: a => `بكبّر ${title(String(a.path || ""))}${a.page > 1 ? " صفحة " + a.page : ""}${a.w != null && a.w < 1 ? " (جزء منها)" : ""}`
 };
 
 const VAULT_HANDLERS = {
@@ -497,10 +497,11 @@ function md(src) {
 function say(cls, text) {
   const d = document.createElement("div"), item = { cls, text };
   d.className = "msg " + cls;
-  const paint = () => { if (cls === "ai") d.innerHTML = md(item.text); else d.textContent = item.text; };
+  const paint = () => { if (MALI.paint) MALI.paint(d, item); else if (cls === "ai") d.innerHTML = md(item.text); else d.textContent = item.text; };
   paint();
-  $("chat").append(d); d.scrollIntoView({ block: "end" });
+  if (MALI.place) MALI.place(d, item); else $("chat").append(d);
   $("empty").hidden = true;
+  d.scrollIntoView({ block: "end" });
   UI.push(item);
   return { set(t) { item.text = t; paint(); } };
 }
@@ -539,6 +540,7 @@ async function loadChat() {
       if (it.text === MALI.notInHost) { cleaned = true; continue; }
       say(it.cls, it.text);
     }
+    if (MALI.drawn) MALI.drawn();
     if (cleaned) saveChat();
   } catch (e) {}
 }
@@ -667,7 +669,7 @@ function renderVault() {
   const all = [...VAULT.values()].sort((a, b) => a.path.localeCompare(b.path, "ar"));
   $("vaultN").textContent = all.length;
   $("vaultList").innerHTML = "";
-  for (const [dir, label] of [[MEM_DIR, "🧠 ذاكرة"], [DRAFT_DIR, "📄 مسودات"], [CHAT_DIR, "💬 محادثات"]]) {
+  for (const [dir, label] of [[MEM_DIR, "ذاكرة"], [DRAFT_DIR, "مسودات"], [CHAT_DIR, "محادثات"]]) {
     const items = all.filter(n => n.path.startsWith(dir) && (dir !== DRAFT_DIR || !n.path.startsWith(CHAT_DIR)));
     if (!items.length) continue;
     const h = document.createElement("li");
@@ -711,7 +713,7 @@ function attachFiles(files) {
   let skipped = 0;
   for (const f of files) if (attached.length < MAX_FILES) attached.push(f); else skipped++;
   $("chips").hidden = !attached.length;
-  $("chips").innerHTML = attached.length ? `📎 ${attached.length}: <span></span><button type="button" title="شيل المرفقات">✕</button>` : "";
+  $("chips").innerHTML = attached.length ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg><span></span><button type="button" title="شيل المرفقات" aria-label="شيل المرفقات">✕</button>` : "";
   if (attached.length) {
     $("chips").querySelector("span").textContent = attached.map(f => f.name || "صورة ملصوقة").join("، ");
     $("chips").querySelector("button").onclick = () => { attached = []; attachFiles([]); };
@@ -994,11 +996,12 @@ async function chatSend() {
     else if (creditOut(e)) m = NO_CREDIT;
     if (m) say("err", m); else say("step", "وقّفت بطلبك.");
   }
+  if (MALI.drawn) MALI.drawn();
   await inTime(learnAfter(UI.slice(shown).map(it => it.text).join("\n")));
   if (MALI.turnEnd) MALI.turnEnd();   // إذا تغيّر إشي بالملف بيطلع زرّ «↩️ تراجع»
   lastAt = Date.now();
   saveChat();
-  $("cstatus").textContent = total ? `💰 هالطلب ${usd(readSpend().usd - spendAtStart)} · هالشهر ${usd(readSpend().usd)} · ⚡ ${Math.round(cached / total * 100)}% من الكاش${budgetNote()}` : "";
+  $("cstatus").textContent = total ? `هالطلب ${usd(readSpend().usd - spendAtStart)} · هالشهر ${usd(readSpend().usd)} · ${Math.round(cached / total * 100)}% من الكاش${budgetNote()}` : "";
   $("cstatus").classList.remove("busy");
   $("send").hidden = false; $("stop").hidden = true;
 }
@@ -1504,16 +1507,16 @@ async function startVad() {
       positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35,
       redemptionMs: 700, minSpeechMs: 250, preSpeechPadMs: 300, submitUserSpeechOnPause: true,
       ...(vadTestStream ? { getStream: vadTestStream } : {}),
-      onSpeechStart: () => hint("🎙 بسمعك…"),
+      onSpeechStart: () => hint("بسمعك…"),
       onSpeechEnd: audio => {
-        me.busy++; hint("✍️ بكتب الجملة…");
+        me.busy++; hint("بكتب الجملة…");
         me.chain = me.chain.then(async () => {
           try {
             const t = (await whisper(audio)).trim();
             // كل مقطع صوت لحاله وما في تداخل بينهم، فبينضاف زي ما هو (جملة بتعيدها بتنكتب مرّتين، زي ما حكيتها)
             if (t && !JUNK.test(t)) { me.text = [me.text, t].filter(Boolean).join(" "); show(); }
           } catch (e) { me.err = e.message || String(e); }
-          finally { if (--me.busy === 0) hint("🎙 كمّل احكي، أو اكبس المايك لمّا تخلّص"); }
+          finally { if (--me.busy === 0) hint("كمّل احكي، أو اكبس المايك لمّا تخلّص"); }
         });
       }
     });
@@ -1535,12 +1538,12 @@ async function startVad() {
     if (me.vad.destroy) me.vad.destroy();
     $("mic").disabled = false;
     if (!me.text) setC(me.err ? "ما قدرت أحوّل الصوت لنصّ: " + me.err : "ما سمعت كلام واضح، جرّب كمان مرّة.");
-    else { a.focus(); setC("✓ انكتب كلامك. راجعه وابعت."); }
+    else { a.focus(); setC("انكتب كلامك. راجعه وابعت."); }
   };
   me.timer = runTimer(me);
   rec = me;
   me.vad.start();
-  setRecUI(true, "🎙 بسمعك… والكلام بينكتب بعد كل جملة"); setC("");
+  setRecUI(true, "بسمعك… والكلام بينكتب بعد كل جملة"); setC("");
 }
 
 // ---------- ١) تفريغ المتصفّح ----------
@@ -1583,7 +1586,7 @@ function startLive() {
       return;
     }
     if (!final.trim()) setC("ما سمعت كلام واضح، جرّب كمان مرّة.");
-    else { a.focus(); setC("✓ انكتب كلامك. راجعه وابعت."); }
+    else { a.focus(); setC("انكتب كلامك. راجعه وابعت."); }
   };
   me.timer = runTimer(me);
   rec = me;
@@ -1689,7 +1692,7 @@ async function startLocal() {
       if (!text || JUNK.test(text)) { setC("ما سمعت كلام واضح، جرّب كمان مرّة."); return; }
       a.value = [a.value.trim(), text].filter(Boolean).join(" ");
       a.focus();
-      setC("✓ انكتب كلامك. راجعه وابعت.");
+      setC("انكتب كلامك. راجعه وابعت.");
     } catch (e) { setC("ما قدرت أحوّل الصوت لنصّ: " + (e.message || e)); }
     finally { $("mic").disabled = false; }
   };
@@ -1709,7 +1712,7 @@ function stopRec(cancel = false) {
 $("mic").onclick = () => rec ? stopRec() : startRec();
 $("reccancel").onclick = () => stopRec(true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && rec) stopRec(true); });
-try { if (sessionStorage.getItem("maliai.mic")) { sessionStorage.removeItem("maliai.mic"); setC("صار في إذن للمايك. اكبس 🎙 واحكي."); } } catch (e) {}
+try { if (sessionStorage.getItem("maliai.mic")) { sessionStorage.removeItem("maliai.mic"); setC("صار في إذن للمايك. اكبس المايك واحكي."); } } catch (e) {}
 
 // =====================================================================
 // 📱 الحكي من التلفون: QR بيربط تلفون الموظف بهالكمبيوتر بالزبط، والكلام بيوصل مشفّر عبر وسيطنا على أوراكل
@@ -1756,32 +1759,32 @@ async function listenPhone() {
         if (!m.attachment || !m.attachment.url) throw new Error("الصورة ما وصلت مع الرسالة");
         const bytes = await MaliPair.openBytes(key, await MaliPair.download(m.attachment.url));
         const file = new File([bytes], String(p.name || "فاتورة من التلفون.jpg"), { type: p.type || "image/jpeg" });
-        pairState(`✓ وصلت صورة من التلفون${p.of > 1 ? ` (${p.i} من ${p.of})` : ""}.`, true);
+        pairState(`وصلت صورة من التلفون${p.of > 1 ? ` (${p.i} من ${p.of})` : ""}.`, true);
         if (MALI.onPhoneFiles) MALI.onPhoneFiles([file], { i: p.i, of: p.of });
-        else { MALI.showChat(); attachFiles([file]); setC("📱 وصلت صورة من التلفون، انضافت للرسالة."); }
+        else { MALI.showChat(); attachFiles([file]); setC("وصلت صورة من التلفون، انضافت للرسالة."); }
         ack({ photo: true });
       } catch (x) {
         const why = String((x && x.message) || x);
-        setC("📱 وصلت صورة من التلفون بس ما قدرت أفتحها: " + why);
+        setC("وصلت صورة من التلفون بس ما قدرت أفتحها: " + why);
         ack({ error: "الكمبيوتر ما قدر يفتحها: " + why });
       }
       return;
     }
     // بنردّ «وصلني» عشان التلفون ما يكتب ✓ إلّا لمّا الكلام يوصل فعلاً
     ack();
-    if (p.hello) { pairState("✓ التلفون مربوط. احكي فيه أو صوّر فاتورة، وبتوصل هون.", true); return; }
+    if (p.hello) { pairState("التلفون مربوط. احكي فيه أو صوّر فاتورة، وبتوصل هون.", true); return; }
     if (!p.text || !String(p.text).trim()) return;
     const a = $("ask");
     a.value = [a.value.trim(), String(p.text).trim()].filter(Boolean).join(" ");
     MALI.showChat(); a.focus();
-    pairState("✓ وصل كلام من التلفون.", true);
-    setC("📱 وصل كلامك من التلفون. راجعه وابعت.");
+    pairState("وصل كلام من التلفون.", true);
+    setC("وصل كلامك من التلفون. راجعه وابعت.");
   });
 }
 
 async function showPair(renew) {
   relayHint = await MaliPair.relay();
-  if (!relayHint) { pairState("الوسيط على السيرفر مش واصل هلّق، جرّب كمان شوي."); return; }
+  if (!relayHint) { pairState("الوسيط على السيرفر مش واصل هسّا، جرّب كمان شوي."); return; }
   const s = pairSecret(renew);
   try {
     await lib("qr");
@@ -1802,7 +1805,7 @@ $("phone").onclick = () => {
 };
 $("pairnew").onclick = () => showPair(true);
 $("paircopy").onclick = async () => {
-  try { await navigator.clipboard.writeText(phoneUrl(pairSecret(false))); pairState("✓ انتسخ الرابط. ابعته لتلفونك وافتحه هناك."); }
+  try { await navigator.clipboard.writeText(phoneUrl(pairSecret(false))); pairState("انتسخ الرابط. ابعته لتلفونك وافتحه هناك."); }
   catch (e) { pairState("ما قدرت أنسخ، صوّر الرمز."); }
 };
 
@@ -1822,10 +1825,10 @@ async function checkUpdate() {
     if (!live || live === mine[1]) return;
     const bar = document.createElement("div"), b = document.createElement("button");
     bar.id = "upd"; bar.setAttribute("role", "status");
-    bar.style.cssText = "position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;background:#107c41;color:#fff;font-weight:600;font-size:13px";
-    bar.textContent = "🔄 في نسخة جديدة من الإضافة";
-    b.type = "button"; b.textContent = "حدّث هلّق";
-    b.style.cssText = "border:0;border-radius:999px;padding:4px 12px;background:#fff;color:#107c41;font:inherit;cursor:pointer";
+    bar.style.cssText = "position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;background:#17171b;color:#fff;font-weight:600;font-size:13px";
+    bar.textContent = "في نسخة جديدة من الإضافة";
+    b.type = "button"; b.textContent = "حدّث هسّا";
+    b.style.cssText = "border:0;border-radius:999px;padding:4px 12px;background:#ffcf1f;color:#17171b;font:inherit;cursor:pointer";
     b.onclick = () => location.reload();
     bar.append(b); document.body.prepend(bar);
   } catch (e) {}
