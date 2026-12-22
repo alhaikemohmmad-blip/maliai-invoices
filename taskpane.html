@@ -111,7 +111,7 @@
   <small>المفتاح بينحفظ على جهازك بس، مش بكود الصفحة. الكتابة بالصوت مجّانية وما بدها مفتاح.</small>
   <button id="save" type="button">احفظ</button>
 </details>
-<script src="core.js?v=20261222a"></script>
+<script src="core.js?v=20261222b"></script>
 <script>
 // الأعمدة الجديدة بتنضاف بالآخر عشان الصفوف القديمة بالشيت تضلّ تحت عناوينها
 const INV_HEAD  = ["الملف", "المورّد", "الرقم الضريبي", "رقم الفاتورة", "التاريخ", "العملة", "قبل الضريبة", "الضريبة", "الإجمالي", "ملاحظات المحاسب", "الحساب", "نسبة الضريبة %"];
@@ -164,7 +164,7 @@ $("clear").onclick = () => { queue.length = 0; $("list").innerHTML = ""; addFile
 
 async function extract({ images = [], text = "", zoomers = null }, c, extra = "", signal, effort = "low") {
   if (!images.length && !text.trim()) throw new Error("ما لقيت إشي أقرأه بالملف");
-  const prompt = (text ? PROMPT + "\n\nInvoice content:\n" + text.slice(0, MAX_TEXT) : PROMPT) + extra;
+  const prompt = (text ? PROMPT + "\n\nInvoice content:\n" + text.slice(0, MAX_TEXT) : PROMPT) + (images.length ? readingRules() : "") + extra;
   // الصور: Claude بياخد أداة zoom بيكبّر فيها أيّ رقم مش واضح من الصورة الأصليّة
   const content = c.provider === "anthropic" ? await askClaude(images, prompt, c, signal, effort, zoomers) : await askOpenAI(images, prompt, c, signal);
   const m = String(content).match(/\{[\s\S]*\}/);
@@ -225,7 +225,7 @@ function toRows(name, inv, extraNotes = []) {
   if (txt(inv.notes).trim()) notes.push(txt(inv.notes).trim());
   const doubts = doubtList(inv);
   if (doubts.length) notes.unshift("⚠️ مش متأكّد من: " + doubts.map(d => `${txt(d.field)} ${txt(d.read)}${txt(d.other).trim() ? " أو " + txt(d.other) : ""}`).join("، ") + " — تأكّد من الأصل");
-  return { doubt: doubts.length > 0,
+  return { doubt: doubts.length > 0, unsure: doubts.map(d => txt(d.read)),
     inv: [name, txt(inv.vendor), txt(inv.vendor_tax_no), txt(inv.invoice_no), txt(inv.date), txt(inv.currency), sub, tax, tot, notes.join(" · "), txt(inv.account), rate],
     items: items.map(i => [name, txt(inv.invoice_no), txt(i.description), num(i.qty), num(i.unit_price), num(i.total), lineBad(i) ? "الكمية × السعر ≠ القيمة" : ""])
   };
@@ -234,6 +234,7 @@ function toRows(name, inv, extraNotes = []) {
 // ---------- كتابة كل شي بإكسل دفعة وحدة ----------
 function colName(n) { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; }
 async function writeToExcel(invRows, itemRows, doubtful = []) {
+  const at = [];
   await Excel.run(async ctx => {
     const sheets = [["الفواتير", INV_HEAD, invRows], ["البنود", ITEM_HEAD, itemRows]]
       .map(([name, head, rows]) => ({ name, head, rows, ws: ctx.workbook.worksheets.getItemOrNullObject(name) }));
@@ -246,6 +247,7 @@ async function writeToExcel(invRows, itemRows, doubtful = []) {
     await ctx.sync();
     for (const s of sheets) {
       const start = s.used.isNullObject ? 1 : Math.max(1, s.used.rowIndex + s.used.rowCount);   // الصفّ 1 للعناوين
+      at.push({ sheet: s.name, row: start, rows: s.rows.length, cols: s.head.length });
       const last = colName(s.head.length);
       const header = s.ws.getRange(`A1:${last}1`);
       header.values = [s.head];   // كل مرّة: شيت من نسخة أقدم بياخد العناوين الجديدة
@@ -258,6 +260,7 @@ async function writeToExcel(invRows, itemRows, doubtful = []) {
     sheets[0].ws.activate();
     await ctx.sync();
   });
+  return at;
 }
 
 // ---------- كاش الفواتير: نفس الملف ما بيندفع عليه مرّتين، والمكرّر بينكشف ----------
@@ -357,7 +360,8 @@ async function runBatch() {
   if (!done.length) { setStatus(signal.aborted ? "وقّفت قبل ما تخلص ولا فاتورة." : "ما انفرّغت ولا فاتورة."); $("go").disabled = false; return; }
   if (!(await ensureHost())) { setStatus(`انفرّغت ${done.length} بـ ${secs} ث — بس الصفحة مش داخل إكسل، فما انكتبت.`); $("go").disabled = false; return; }
   try {
-    await writeToExcel(done.map(r => r.inv), done.flatMap(r => r.items), done.map(r => r.doubt));
+    const at = await writeToExcel(done.map(r => r.inv), done.flatMap(r => r.items), done.map(r => r.doubt));
+    await inTime(rememberInvoices(at, done));
     const nDoubt = done.filter(r => r.doubt).length;
     const nInv = done.length === 1 ? "فاتورة وحدة" : done.length === 2 ? "فاتورتين" : done.length <= 10 ? done.length + " فواتير" : done.length + " فاتورة";
     setStatus(`✓ انكتبت ${nInv} بـ ${((performance.now() - t0) / 1000).toFixed(1)} ث (شيت «الفواتير» و«البنود»)` +
@@ -376,8 +380,13 @@ let invBusy = false, phoneTimer = null;
 async function run() {
   if (invBusy) return;
   invBusy = true;
+  stopReview();
   const fromPhone = queue.some(j => j.file.fromPhone);
-  try { await runBatch(); }
+  try {
+    if (queue.length) await inTime(learnBefore(null).catch(e => console.warn("MaliAI learn", e)));
+    await runBatch();
+    await inTime(learnAfter(lastDone.map(r => r.inv[1]).join(" ")));
+  }
   finally {
     invBusy = false;
     if (fromPhone) {
@@ -385,6 +394,7 @@ async function run() {
       tellPhone(lines.length ? `انفرّغت ${lines.length === 1 ? "فاتورة" : lines.length + " فواتير"} بشيت «الفواتير»:\n${lines.join("\n")}` : $("status").textContent);
     }
     if (phoneInbox.length) drainPhone();
+    if (!invBusy) startReview();
   }
 }
 function drainPhone() {
@@ -996,6 +1006,7 @@ const EXCEL_HANDLERS = {
       r.formulas = data;
       if (number_format) r.numberFormat = grid2(data.length, cols, number_format);
       r.load("values"); await ctx.sync();
+      await inTime(rememberRange(ctx, r));
       const errors = [];
       r.values.forEach((row, i) => row.forEach((v, j) => { if (typeof v === "string" && /^#[A-Z/0!?]+/.test(v) && errors.length < 50) errors.push({ row: i, column: j, error: v }); }));
       return { written: r.address, errors, values: data.length * cols <= 600 ? r.values : r.values.slice(0, 30) };
@@ -1668,6 +1679,7 @@ async function undoPage(ctx, p, liveId, rep) {
 
 async function undoBeforeTool(name, a) {
   const cp = undoTurn;
+  if (undoMutates(name, a)) touched = true;
   if (!(await ensureHost()) || !cp || !undoMutates(name, a)) return;
   cp.tools.push(name);
   try {
@@ -1889,6 +1901,9 @@ async function undoBatch(b, i) {
     }
   } catch (e) { failed.push(String(e && e.message || e)); }
   setC("");
+  LEARN.undone = batch.map(c => c.label).join(" "); LEARN.undoneAt = Date.now(); saveLearn();
+  touched = true;
+  await inTime(settleWritten());
   const what = batch.map(c => `«${c.label}»`).reverse().join(" و");
   say(failed.length ? "err" : "step", `↩️ رجّعت الملف زي ما كان قبل ${what}.` +
     (lost.length ? `\nما بيرجع: ${lost.join("، ")}.` : "") + (failed.length ? `\nما زبط: ${failed.join("، ")}. راجع الشيت.` : "") +
@@ -1898,6 +1913,178 @@ async function undoBatch(b, i) {
   const last = CHAT[CHAT.length - 1];
   if (last && last.role === "user") last.content.push(note); else CHAT.push({ role: "user", content: [note] });
   saveChat();
+}
+
+const MAX_WROTE = 600, MAX_GRID = 60000, SHIFT_ROWS = 200, SCAN_MS = 1500, WROTE_KEEP = 45 * 864e5;
+let WROTE = null, wroteKey = "", touched = false;
+
+const wbKey = () => {
+  let u = "";
+  try { u = String(Office.context.document.url || ""); } catch (e) {}
+  if (!/[\\/]/.test(u)) return "";
+  let h = 5381, g = 7;
+  for (let i = 0; i < u.length; i++) { h = (h * 33 ^ u.charCodeAt(i)) | 0; g = (g * 31 + u.charCodeAt(i)) | 0; }
+  return `wrote:${h >>> 0}-${g >>> 0}`;
+};
+async function wroteRows() {
+  if (!WROTE) {
+    wroteKey = wbKey();
+    const s = wroteKey ? await idb.get(wroteKey).catch(() => null) : null;
+    WROTE = WROTE || (s && s.rows || []).filter(r => Date.now() - r.at < WROTE_KEEP);
+  }
+  return WROTE;
+}
+function keepWrote(rows) {
+  WROTE = rows.slice(-MAX_WROTE);
+  wroteKey = wbKey();
+  if (wroteKey) idb.set(wroteKey, { rows: WROTE }).catch(() => {});
+}
+async function remember(sheet, id, row, col, grid, more = () => ({})) {
+  const old = await wroteRows(), at = Date.now(), end = row + grid.length, wide = col + grid[0].length;
+  const fresh = grid.slice(0, MAX_WROTE).map((f, i) => ({ sheet, id, r: row + i, c: col, f, at, lessons: [...lessonsSent], ...more(i) })).filter(x => x.f.some(v => v !== ""));
+  keepWrote([...old.filter(x => x.id !== id || x.r < row || x.r >= end || x.c >= wide || x.c + x.f.length <= col), ...fresh]);
+}
+async function rememberRange(ctx, r) {
+  try {
+    r.load("rowIndex,columnIndex,formulasR1C1"); r.worksheet.load("id,name"); await ctx.sync();
+    await remember(r.worksheet.name, r.worksheet.id, r.rowIndex, r.columnIndex, r.formulasR1C1);
+  } catch (e) { console.warn("MaliAI remember", e); }
+}
+async function rememberInvoices(at, done) {
+  const lessons = readingLessons().map(lessonMark), owners = [done, done.flatMap(d => d.items.map(() => d))];
+  try {
+    await Excel.run(async ctx => {
+      for (const [k, a] of at.entries()) {
+        if (!a.rows) continue;
+        const s = ctx.workbook.worksheets.getItem(a.sheet), r = s.getRangeByIndexes(a.row, 0, a.rows, a.cols);
+        s.load("id"); r.load("formulasR1C1"); await ctx.sync();
+        const grid = r.formulasR1C1;
+        await remember(a.sheet, s.id, a.row, 0, grid, i => {
+          const d = owners[k][i], shown = [d.inv, ...d.items], known = u => shown.some(row => row.some(v => v !== "" && sameVal(v, u)));
+          return { lessons, doubt: d.unsure.some(u => !known(u)) ? grid[i].map((_, j) => j) : grid[i].map((v, j) => d.unsure.some(u => v !== "" && sameVal(v, u)) ? j : -1).filter(j => j >= 0) };
+        });
+      }
+    });
+  } catch (e) { console.warn("MaliAI remember", e); }
+}
+
+const isFormula = v => typeof v === "string" && v[0] === "=";
+const asNumber = v => typeof v === "number" ? v : typeof v === "string" && v.trim() && !isNaN(Number(toWestern(v))) ? Number(toWestern(v)) : null;
+function sameCell(a, b) {
+  const x = asNumber(a), y = asNumber(b);
+  if (x !== null && y !== null) return Math.abs(x - y) < 1e-9;
+  if (isFormula(a) && isFormula(b)) { const bare = f => f.replace(/R(?:\[-?\d+\]|\d+)?C(?:\[-?\d+\]|\d+)?/g, "@").replace(/\s/g, ""); return bare(a) === bare(b); }
+  return norm(a).trim() === norm(b).trim();
+}
+function matchRows(rows, grid, from) {
+  const taken = new Set(), edits = [], keep = [], left = [];
+  const score = (row, g) => row.f.reduce((n, v, j) => n + (v !== "" && g && sameCell(v, g[j]) ? 1 : 0), 0);
+  const size = row => row.f.filter(v => v !== "").length;
+  const place = (row, i) => {
+    taken.add(i);
+    const now = grid[i], f = row.f.map((v, j) => v !== "" && sameCell(v, now[j]) ? now[j] : "");
+    if (f.some(v => v !== "")) keep.push({ ...row, r: from + i, f });
+    return { was: row.f, f: now };
+  };
+  const moved = [];
+  for (const row of rows) { const i = row.r - from; if (grid[i] && !taken.has(i) && score(row, grid[i]) === size(row)) place(row, i); else moved.push(row); }
+  for (const row of moved) { const n = size(row), i = grid.findIndex((g, k) => !taken.has(k) && score(row, g) === n); if (i >= 0) place(row, i); else left.push(row); }
+  const short = left.filter(r => size(r) < 3), shaky = short.length >= 5 && short.length > rows.filter(r => size(r) < 3).length / 2;
+  for (const row of left) {
+    const n = size(row), home = row.r - from;
+    let i = -1;
+    if (n >= 3) {
+      let best = 0, ties = 0;
+      grid.forEach((g, k) => { if (taken.has(k)) return; const s = score(row, g); if (s > best) { best = s; ties = 1; i = k; } else if (s === best) { ties++; if (k === home) i = k; } });
+      if (best < n / 2 || ties > 1 && i !== home) i = -1;
+    } else if (!shaky && grid[home] && !taken.has(home)) i = home;
+    if (i < 0) continue;
+    const { was, f } = place(row, i);
+    const cells = was.map((v, j) => v !== "" && !sameCell(v, f[j]) && !(row.doubt || []).includes(j) ? { j, was: v, now: f[j] } : null).filter(Boolean);
+    if (cells.length) edits.push({ row, was, now: f, cells });
+  }
+  return { edits, keep };
+}
+
+const SHEET_RULES = {
+  "الفواتير": { skip: [0, 9, 11], money: [6, 7, 8], who: 1, adds: r => { const [a, b, c] = [r[6], r[7], r[8]].map(asNumber); return a === null || b === null || c === null ? null : Math.abs(a + b - c) <= 0.01; } },
+  "البنود": { skip: [0, 6], money: [3, 4, 5], who: 2, adds: r => { const [a, b, c] = [r[3], r[4], r[5]].map(asNumber); return a === null || b === null || c === null ? null : Math.abs(a * b - c) <= 0.01; } }
+};
+const LOOKALIKE = ["05", "23", "46", "78", "17", "38", "56", "06", "28"];
+function looksMisread(a, b) {
+  const x = String(asNumber(a)), y = String(asNumber(b)), p = x.replace(".", ""), z = y.replace(".", "");
+  if (p === z || [...p].reverse().join("") === z) return true;
+  if (p.length === z.length) { const d = [...p].map((v, i) => [v, z[i]].sort().join("")).filter(v => v[0] !== v[1]); return d.length <= 2 && d.every(v => LOOKALIKE.includes(v)); }
+  const [long, short] = p.length > z.length ? [p, z] : [z, p];
+  return long.length === short.length + 1 && [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short);
+}
+const kindOf = c => c.now === "" ? "cleared" : isFormula(c.was) !== isFormula(c.now) ? "formula" : asNumber(c.was) !== null && asNumber(c.now) !== null ? "number" : "text";
+function judgeEdits(edits, head) {
+  const sure = [], maybe = new Map();
+  for (const e of edits) {
+    const rule = e.row.c === 0 ? SHEET_RULES[e.row.sheet] : null;
+    const cells = e.cells.filter(c => !rule || !rule.skip.includes(c.j));
+    if (!cells.length) continue;
+    const name = c => cut(head[c.j] || "", 40) || colName(e.row.c + c.j + 1);
+    const tell = list => list.map(c => `sheet «${cut(e.row.sheet, 40)}», column «${name(c)}»${rule && rule.who !== c.j && e.now[rule.who] ? `, row «${cut(e.now[rule.who], 40)}»` : ""}: you wrote «${cut(c.was, 60)}», the accountant changed it to «${cut(c.now, 60)}»`).join("\n");
+    const texts = list => [...list.flatMap(c => [c.was, c.now]), ...e.now].filter(v => typeof v === "string");
+    const money = rule && rule.adds(e.was) === false && rule.adds(e.now) === true ? cells.filter(c => rule.money.includes(c.j) && asNumber(c.was) !== null && asNumber(c.now) !== null && looksMisread(c.was, c.now)) : [];
+    if (money.length) sure.push({ sure: true, lessons: e.row.lessons || [], cells: texts(money), text: tell(money) });
+    for (const c of cells.filter(c => !money.includes(c))) {
+      const key = [e.row.sheet, name(c), kindOf(c)].join("|");
+      if (!maybe.has(key)) maybe.set(key, { sure: false, key, lessons: e.row.lessons || [], cells: texts([c]), text: tell([c]) });
+    }
+  }
+  return [...sure, ...maybe.values()];
+}
+async function compareWritten() {
+  const rows = (await wroteRows()).slice();
+  if (!rows.length || !(await ensureHost())) return null;
+  return Excel.run(async ctx => {
+    const ids = [...new Set(rows.map(r => r.id))], sheets = ids.map(id => { const s = ctx.workbook.worksheets.getItemOrNullObject(id); s.load("name"); return { id, s }; });
+    await ctx.sync();
+    const live = sheets.filter(x => !x.s.isNullObject);
+    live.forEach(x => { x.used = x.s.getUsedRangeOrNullObject(true); x.used.load("rowIndex,rowCount"); });
+    await ctx.sync();
+    const blocks = [];
+    for (const { id, s, used } of live) {
+      if (used.isNullObject) continue;
+      const mine = rows.filter(r => r.id === id), end = used.rowIndex + used.rowCount;
+      for (const shape of new Set(mine.map(r => `${r.c}:${r.f.length}`))) {
+        const [c, w] = shape.split(":").map(Number), set = mine.filter(r => r.c === c && r.f.length === w), at = set.map(r => r.r);
+        const from = Math.max(0, Math.min(...at) - SHIFT_ROWS), n = Math.min(end, Math.max(...at) + SHIFT_ROWS + 1) - from;
+        if (n <= 0 || n * w > MAX_GRID) continue;
+        const g = s.getRangeByIndexes(from, c, n, w), h = s.getRangeByIndexes(0, c, 1, w);
+        g.load("formulasR1C1"); h.load("values");
+        blocks.push({ s, set, from, g, h });
+      }
+    }
+    if (blocks.length) await ctx.sync();
+    const out = { rows, keep: [], found: [] };
+    for (const { s, set, from, g, h } of blocks) {
+      const m = matchRows(set, g.formulasR1C1, from);
+      out.keep.push(...m.keep.map(r => ({ ...r, sheet: s.name })));
+      out.found.push(...judgeEdits(m.edits, h.values[0]));
+    }
+    return out;
+  });
+}
+async function readWritten() {
+  let late = false;
+  const got = await Promise.race([compareWritten().catch(e => { console.warn("MaliAI compare", e); return null; }), sleep(SCAN_MS).then(() => { late = true; return null; })]);
+  if (got) { const now = await wroteRows(); keepWrote([...now.filter(r => !got.rows.includes(r)), ...got.keep]); }
+  return { got, late };
+}
+async function scanWritten() {
+  if (touched) return [];
+  const { got } = await readWritten();
+  return got ? got.found : [];
+}
+async function settleWritten() {
+  if (!touched) return;
+  touched = false;
+  const had = (await wroteRows()).length, { got } = await readWritten();
+  if (had && !got) keepWrote([]);
 }
 
 async function selectionNote() {
@@ -1936,6 +2123,7 @@ const MALI = {
   notInHost: "الصفحة مش داخل إكسل، فالأدوات ما رح تقدر توصل للملف.",
   showChat: () => showTab(true),
   onPhoneFiles: (files, meta) => MALI_PHONE(files, meta),   // صور الفواتير من التلفون ← تبويب الفواتير
+  learn: { scan: scanWritten, settle: settleWritten },
   turnStart: undoTurnStart, beforeTool: undoBeforeTool, turnEnd: undoTurnEnd   // ↩️ نقطة رجوع لكل طلب
 };
 maliStart();
