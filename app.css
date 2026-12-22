@@ -29,7 +29,7 @@ svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; 
 
 /* تبويب التفريغ */
 .drop{ display:block; padding:20px 12px; border:1.5px dashed var(--line); border-radius:var(--radius); background:var(--bg2); text-align:center; cursor:pointer; }
-.drop.over, .drop:focus-within{ border-color:var(--accent); background:var(--tint); }
+body.dropping .drop, .drop:focus-within{ border-color:var(--accent); background:var(--tint); }
 .drop small{ display:block; color:var(--fg2); }
 ul{ list-style:none; padding:0; margin:10px 0; }
 #list li{ padding:6px 8px; border-bottom:1px solid var(--line); font-size:13px; }
@@ -69,7 +69,7 @@ ul{ list-style:none; padding:0; margin:10px 0; }
 
 /* مربّع الكتابة */
 .composer{ border:1px solid var(--line); border-radius:var(--radius); background:var(--bg); transition:border-color .15s; }
-.composer:focus-within, #tab-chat.over .composer{ border-color:var(--accent); }
+.composer:focus-within, body.dropping .composer{ border-color:var(--accent); }
 #chips{ margin:8px 10px 0; padding:4px 8px; border-radius:8px; background:var(--tint); font-size:12px; color:var(--fg2); }
 #chips button, #vaultList button{ padding:0 6px; border:0; background:none; color:var(--err); }
 #ask{ display:block; width:100%; min-height:52px; padding:10px 12px 4px; border:0; background:transparent; color:var(--fg); font:inherit; resize:vertical; outline:none; }

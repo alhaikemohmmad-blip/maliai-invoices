@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=20261115">
+<link rel="stylesheet" href="app.css?v=20261222">
 </head>
 <body>
 <header class="top">
@@ -156,10 +156,8 @@ function addFiles(files) {
   $("clear").hidden = !queue.length;
 }
 $("files").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
-const drop = $("drop");
-drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
-drop.ondragleave = () => drop.classList.remove("over");
-drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); };
+takeDropped = files => (!$("tab-inv").hidden ? addFiles : attachFiles)(files);
+sayDropped = text => { if (!$("tab-inv").hidden) setStatus(text); else $("cstatus").textContent = text; };
 $("clear").onclick = () => { queue.length = 0; $("list").innerHTML = ""; addFiles([]); setStatus(""); };
 
 async function extract({ images = [], text = "", zoomers = null }, c, extra = "", signal, effort = "low") {

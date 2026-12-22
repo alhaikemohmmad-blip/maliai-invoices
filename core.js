@@ -720,10 +720,24 @@ function attachFiles(files) {
 }
 $("attach").onclick = () => $("cfiles").click();
 $("cfiles").onchange = e => { attachFiles(e.target.files); e.target.value = ""; };
-const chatTab = $("tab-chat");
-chatTab.ondragover = e => { e.preventDefault(); chatTab.classList.add("over"); };
-chatTab.ondragleave = () => chatTab.classList.remove("over");
-chatTab.ondrop = e => { e.preventDefault(); chatTab.classList.remove("over"); attachFiles(e.dataTransfer.files); };
+let takeDropped = attachFiles, sayDropped = t => { $("cstatus").textContent = t; }, dropTimer = 0;
+const showDropping = on => { clearTimeout(dropTimer); document.body.classList.toggle("dropping", on); if (on) dropTimer = setTimeout(() => showDropping(false), 700); };
+const dragsFiles = e => [...e.dataTransfer.types].includes("Files");
+const isEditable = el => !!(el && el.closest && el.closest("textarea, input"));
+document.addEventListener("dragover", e => {
+  if (dragsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; showDropping(true); }
+  else if (!isEditable(e.target)) { e.preventDefault(); e.dataTransfer.dropEffect = "none"; }
+});
+document.addEventListener("drop", e => {
+  showDropping(false);
+  if (!dragsFiles(e)) { if (!isEditable(e.target)) e.preventDefault(); return; }
+  e.preventDefault();
+  const entries = [...e.dataTransfer.items].filter(i => i.kind === "file").map(i => i.webkitGetAsEntry ? i.webkitGetAsEntry() : null);
+  const all = [...e.dataTransfer.files], files = all.filter((f, i) => !(entries[i] && entries[i].isDirectory));
+  if (files.length) takeDropped(files);
+  if (files.length < all.length) sayDropped("المجلّد ما بينسحب. افتحه واسحب الملفات اللي جوّاه.");
+  else if (!files.length) sayDropped("ما وصل ملف من هالسحبة. احفظه على الجهاز أوّل، وبعدين اسحبه من هناك.");
+});
 
 // ---------- كل ملف بينقرا مرّة وحدة ← مسودة بالخزنة؛ نفس الملف مرّة ثانية (حتى بمحادثة جديدة) = نفس المسودة بدون ولا توكن ----------
 const MAX_DRAFT_PAGES = 60;   // ponytail: أوّل 60 صفحة من الـPDF، زيدها إذا في ملفات أطول
