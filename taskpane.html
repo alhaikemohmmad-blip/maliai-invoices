@@ -111,7 +111,7 @@
   <small>المفتاح بينحفظ على جهازك بس، مش بكود الصفحة. الكتابة بالصوت مجّانية وما بدها مفتاح.</small>
   <button id="save" type="button">احفظ</button>
 </details>
-<script src="core.js?v=20261118b"></script>
+<script src="core.js?v=20261222"></script>
 <script>
 // الأعمدة الجديدة بتنضاف بالآخر عشان الصفوف القديمة بالشيت تضلّ تحت عناوينها
 const INV_HEAD  = ["الملف", "المورّد", "الرقم الضريبي", "رقم الفاتورة", "التاريخ", "العملة", "قبل الضريبة", "الضريبة", "الإجمالي", "ملاحظات المحاسب", "الحساب", "نسبة الضريبة %"];
@@ -1865,7 +1865,7 @@ function undoTurnEnd() {
 async function undoClick(cp) {
   const b = cp.btn, i = undoStack.indexOf(cp);
   if (i < 0) return;
-  if (!$("stop").hidden) { setC("استنّى لحدّ ما يخلّص الطلب الحالي، وبعدين تراجع."); return; }
+  if (chatBusy) { setC("استنّى لحدّ ما يخلّص الطلب الحالي، وبعدين تراجع."); return; }
   const later = undoStack.length - 1 - i;
   if (!b.dataset.sure) {   // كبستين عشان ما يصير تراجع بالغلط
     b.dataset.sure = "1";
@@ -1874,6 +1874,10 @@ async function undoClick(cp) {
     return;
   }
   delete b.dataset.sure;
+  chatBusy = true;
+  try { await undoBatch(b, i); } finally { chatBusy = false; }
+}
+async function undoBatch(b, i) {
   const batch = undoStack.splice(i).reverse(), lost = [], failed = [];
   batch.forEach(c => { c.btn.disabled = true; });
   b.textContent = "برجّع…"; setC("برجّع الملف زي ما كان", true);

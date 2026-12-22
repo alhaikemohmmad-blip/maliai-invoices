@@ -3,12 +3,12 @@
 // كل صفحة بتعرّف MALI (التعليمات، الأدوات، اسم البرنامج…) وبتنادي maliStart() بالآخر.
 const PROVIDERS = {
   gemini:     { label: "Google Gemini (سريع، مفتاح مجاني من aistudio.google.com)", url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-flash-latest" },
-  anthropic:  { label: "Anthropic Claude Sonnet 5.5 (مفتاح من console.anthropic.com)", url: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
+  anthropic:  { label: "Anthropic Claude Sonnet 5.6 (مفتاح من console.anthropic.com)", url: "https://api.anthropic.com", model: "claude-sonnet-5-6" },
   openrouter: { label: "OpenRouter", url: "https://openrouter.ai/api/v1", model: "google/gemini-2.5-flash" },
   custom:     { label: "مخصّص (صيغة OpenAI)", url: "", model: "" }
 };
 const CFG_KEY = "maliai.invoices.cfg";
-// أوضح صورة بيقبلها Sonnet/Opus 5.5 بدون ما يصغّرها: أطول ضلع 2576 وأكثر إشي 4784 مربّع 28×28 (حوالي 3.7 ميغابكسل)؛
+// أوضح صورة بيقبلها Sonnet 5.6 وOpus 5.5 بدون ما يصغّرها: أطول ضلع 2576 وأكثر إشي 4784 مربّع 28×28 (حوالي 3.7 ميغابكسل)؛
 // الأرقام الصغيرة والمكتوبة بخطّ اليد بتنقرا أصحّ، والكلفة لسّا قليلة (حوالي سنت للصفحة)
 const MAX_SIDE = 2576, MAX_PIXELS = 4784 * 28 * 28 * 0.95;
 const fitScale = (w, h) => Math.min(1, MAX_SIDE / Math.max(w, h), Math.sqrt(MAX_PIXELS / (w * h)));
@@ -94,8 +94,8 @@ async function ensureHost() {
   return inHost;
 }
 // ---------- الإعدادات (على الجهاز فقط) ----------
-// النموذج ثابت عشان ميزانية الشهر تكفي: Sonnet 5.5 لكل الشغل، وOpus 5.5 بس لفاتورة أرقامها ما طابقت حتى بعد قراءتين
-const CLAUDE = "claude-sonnet-5-5", CLAUDE_STRONG = "claude-opus-5-5";
+// النموذج ثابت عشان ميزانية الشهر تكفي: Sonnet 5.6 لكل الشغل، وOpus 5.5 بس لفاتورة أرقامها ما طابقت حتى بعد قراءتين
+const CLAUDE = "claude-sonnet-5-6", CLAUDE_STRONG = "claude-opus-5-5";
 const DEFAULT_BUDGET = 50;   // ponytail: ٢٠٠$ بالشهر ÷ ٤ موظفين؛ الحدّ اللي بيجمع كل الأجهزة بينحطّ من console.anthropic.com ← Limits
 const readCfg = () => {
   let c = {};
@@ -123,6 +123,7 @@ function fillCfg() {
 const PRICES = [
   ["claude-fable-5-1", 10, 50, 0.25], ["claude-mythos-5-1", 10, 50, 0.25], ["claude-fable-5", 10, 50, 1], ["claude-mythos-5", 10, 50, 1],
   ["claude-opus-5-5", 4, 20, 0.20], ["claude-opus", 5, 25, 0.50],
+  ["claude-sonnet-5-6", 2, 10, 0.10], ["claude-sonnet-5-5", 2, 10, 0.10],
   ["claude-sonnet-5", 2, 10, 0.20], ["claude-sonnet", 3, 15, 0.30],
   ["claude-haiku-5", 0.10, 0.50, 0.01], ["claude-haiku", 1, 5, 0.10]
 ];
@@ -301,7 +302,7 @@ async function askClaude(images, prompt, c, signal, effort = "low", zoomers = nu
   // المفتاح من إعدادات هالجهاز، مش من كود الصفحة
   const client = new Anthropic({ apiKey: c.key, baseURL: c.url || undefined, dangerouslyAllowBrowser: true });
   // fallbacks بيشتغل على هالنماذج بس (Haiku ما بيدعمه)
-  const fb = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(c.model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {};
+  const fb = /^claude-(opus-5|fable-5|sonnet-5-[56])/.test(c.model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {};
   const zoom = Array.isArray(zoomers) && zoomers.some(Boolean);
   const messages = [{ role: "user", content: [...images.map(imgBlock), { type: "text", text: prompt + (zoom ? ZOOM_HINT : "") }] }];
   let zooms = 0;
@@ -392,7 +393,7 @@ const VAULT_TOOLS = [
 
 // شكل طلب المحادثة ثابت بالزبط عشان الكاش: الأدوات والتعليمات ما بتتغيّر أبداً (بينكاشوا ساعة وبيخدموا كل المحادثات)،
 // الخزنة بتنحطّ بأوّل رسالة بالمحادثة مش بالتعليمات، وآخر السجلّ بينكاش لحاله مع كل نداء
-// كل صفحة بتقدر تثبّت نموذجها (MALI.model): إكسل Sonnet 5.5 من الإعدادات، ووورد Haiku 5.5
+// كل صفحة بتقدر تثبّت نموذجها (MALI.model): إكسل Sonnet 5.6 من الإعدادات، ووورد Haiku 5.5
 // الكلفة الكبيرة كانت حجم المحادثة (٢٠٠–٧٥٠ ألف توكن بكل نداء، ٤ تشرين ثاني ٢٠٢٦)، فـ:
 // ١) لمّا المحادثة توصل COMPACT_AT، Anthropic بتلخّص القديم بنفسها (compaction) وبنكمّل من الملخّص
 // ٢) آخر المحادثة بينكاش ساعة مش ٥ دقايق: المحاسب بيرجع بعد ربع ساعة، وبدل ما تنكتب المحادثة كلها من جديد بتنقرا من الكاش
@@ -404,7 +405,7 @@ Do not call any tools while writing this summary; respond with text only.`;
 const chatModel = c => MALI.model || c.model;
 const chatParams = (c, messages) => {
   // fallbacks بيشتغل على هالنماذج بس (Haiku ما بيدعمه)
-  const fb = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(chatModel(c));
+  const fb = /^claude-(opus-5|fable-5|sonnet-5-[56])/.test(chatModel(c));
   return {
     model: chatModel(c), max_tokens: 16000,
     betas: [...(fb ? ["server-side-fallback-2026-07-01"] : []), "compact-2026-01-12"],
@@ -459,7 +460,7 @@ const VAULT_HANDLERS = {
 let CHAT = [];          // سجلّ المحادثة كامل: بينضاف عليه بس، ما بنعدّل اللي قبل
 let UI = [];            // اللي معروض بالشاشة، بينحفظ مع المحادثة
 let ctxSent = false;    // فهرس الخزنة انبعت بأوّل رسالة بهالمحادثة؟
-let stopAsked = false, chatAbort = null;
+let stopAsked = false, chatAbort = null, chatBusy = false;
 let lastAt = 0;         // وقت آخر طلب بهالمحادثة (١ = محادثة قديمة من قبل هالميزة)
 let prevChat = "";      // مسار المحادثة اللي قبلها بالخزنة، بينذكر بأوّل رسالة بالجديدة
 
@@ -518,11 +519,11 @@ const idb = (() => {
     del: k => tx("readwrite", s => s.delete(k)),
     all: prefix => tx("readonly", s => s.getAll(IDBKeyRange.bound(prefix, prefix + "￿"))) };
 })();
-// بصمة التعليمات والأدوات: لو الإضافة تحدّثت وتغيّروا، المحادثة القديمة ما بتكمّل (الكاش والتفكير المحفوظ مربوطين فيهم)
+// بصمة النموذج والتعليمات والأدوات: لو الإضافة تحدّثت وتغيّروا، المحادثة القديمة ما بتكمّل (الكاش والتفكير المحفوظ مربوطين فيهم)
 let SIG = "";
-const chatSig = () => SIG || (SIG = (() => { const t = MALI.system + JSON.stringify(MALI.tools); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h >>> 0); })());
+const chatSig = () => SIG || (SIG = (() => { const t = (MALI.model || CLAUDE) + MALI.system + JSON.stringify(MALI.tools); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h >>> 0); })());
 let staleChat = false;
-const saveChat = () => idb.set(MALI.chatKey, { CHAT, UI, ctxSent, at: lastAt, sig: chatSig() }).catch(() => {});
+const saveChat = () => idb.set(MALI.chatKey, { CHAT, UI, ctxSent, at: lastAt, sig: staleChat ? "" : chatSig() }).catch(() => {});
 async function loadChat() {
   try {
     const s = await idb.get(MALI.chatKey);
@@ -971,22 +972,31 @@ async function chatSend() {
   $("cstatus").classList.remove("busy");
   $("send").hidden = false; $("stop").hidden = true;
 }
-$("send").onclick = chatSend;
-$("ask").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) chatSend(); };
+async function sendOnce() {
+  if (chatBusy) return;
+  chatBusy = true;
+  try { await chatSend(); } finally { chatBusy = false; }
+}
+$("send").onclick = sendOnce;
+$("ask").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendOnce(); };
 document.querySelectorAll(".sugg button").forEach(b => b.onclick = () => { $("ask").value = b.textContent; $("ask").focus(); });
 $("stop").onclick = () => { stopAsked = true; if (chatAbort) chatAbort.abort(); $("cstatus").textContent = "بوقّف…"; };
 $("newchat").onclick = async () => {   // كبستين عشان ما تنمسح المحادثة بالغلط؛ القديمة بتنحفظ بالخزنة
   const b = $("newchat");
+  if (chatBusy) { $("cstatus").textContent = "استنّى لحدّ ما يخلّص الطلب الحالي أو اكبس «وقّف»، وبعدين ابدأ محادثة جديدة."; return; }
   if (!b.dataset.sure) {
     b.dataset.sure = "1"; b.textContent = "متأكّد؟ اكبس كمان";
     setTimeout(() => { delete b.dataset.sure; b.textContent = "محادثة جديدة"; }, 3000);
     return;
   }
   delete b.dataset.sure; b.textContent = "محادثة جديدة";
-  const old = await archiveChat().catch(() => null);
-  clearChat(); prevChat = old ? old.path : ""; lastAt = 0;
-  if (old) $("cstatus").textContent = `المحادثة القديمة انحفظت بالخزنة «${title(old.path)}».`;
-  saveChat();
+  chatBusy = true;
+  try {
+    const old = await archiveChat().catch(() => null);
+    clearChat(); prevChat = old ? old.path : ""; lastAt = 0;
+    if (old) $("cstatus").textContent = `المحادثة القديمة انحفظت بالخزنة «${title(old.path)}».`;
+    saveChat();
+  } finally { chatBusy = false; }
 };
 
 // ---------- المحادثة الجديدة: القديمة بتنحفظ بالخزنة بصيغة Obsidian (بدون ولا توكن)، والجديدة بتبلّش صغيرة ورخيصة ----------
