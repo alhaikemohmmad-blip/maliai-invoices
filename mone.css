@@ -184,7 +184,7 @@ legend{ padding:0; color:var(--soft); font-size:12.5px; }
 .bar button{ display:grid; align-content:start; justify-items:center; gap:1px; border-radius:12px; color:var(--soft); font-size:11.5px; line-height:1.6; }
 .bar i{ display:grid; place-items:center; width:48px; height:28px; border-radius:14px; }
 .bar svg{ width:20px; height:20px; }
-.bar button:hover i{ background:var(--fill); }
+.bar [aria-selected=false]:hover i{ background:var(--fill); }
 .bar [aria-selected=true]{ color:var(--ink); font-weight:600; }
 .bar [aria-selected=true] i{ background:var(--sun); color:var(--on-sun); }
 
