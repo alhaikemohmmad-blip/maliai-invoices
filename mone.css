@@ -126,13 +126,29 @@ section[role=tabpanel]{ display:flex; flex:1; flex-direction:column; }
 #cstatus.busy::after{ content:""; display:inline-block; width:1.2em; text-align:start; animation:dots 1.2s steps(4) infinite; }
 @keyframes dots{ 0%{ content:""; } 25%{ content:"."; } 50%{ content:".."; } 75%{ content:"..."; } }
 
-#pairbox{ margin:4px 14px 10px; padding:16px 14px; border-radius:20px; background:var(--fill); text-align:center; font-size:12.5px; }
+#pairbox{ position:relative; margin:4px 14px 10px; padding:16px 14px; border-radius:20px; background:var(--fill); text-align:center; font-size:12.5px; }
 #pairbox .qr{ display:grid; place-items:center; width:180px; height:180px; margin:0 auto 10px; padding:8px; border-radius:12px; background:#fff; color:#000; }
 #pairbox .qr svg{ display:block; width:100%; height:auto; }
 #pairbox p{ margin-bottom:6px; color:var(--soft); }
 #pairbox #pairstate{ color:var(--ink); font-weight:600; }
 #pairbox .row{ justify-content:center; margin-top:10px; }
 #pairbox .soft{ background:var(--bg); }
+#pairbox .done{ display:none; position:relative; width:76px; height:76px; margin:8px auto 14px; border-radius:50%; background:var(--sun); color:var(--on-sun); }
+#pairbox .done svg{ width:38px; height:38px; stroke-width:3.4; }
+#pairbox .done path{ stroke-dasharray:1; }
+#pairbox .done::after{ content:""; position:absolute; inset:0; border:2px solid var(--sun); border-radius:50%; opacity:0; }
+#pairbox.linked{ overflow:hidden; }
+#pairbox.linked :is(p:not(#pairstate), .row){ display:none; }
+#pairbox.linked #pairstate{ margin-bottom:8px; font-size:16px; animation:linkedtext .42s .46s cubic-bezier(.16,1,.3,1) backwards; }
+#pairbox.linked .qr{ position:absolute; inset:16px 0 auto; opacity:0; transform-origin:50% 46px; animation:qrfold .3s cubic-bezier(.3,0,.5,1); }
+#pairbox.linked .done{ display:grid; place-items:center; animation:doneland .5s .2s cubic-bezier(.16,1,.3,1) backwards; }
+#pairbox.linked .done path{ animation:donedraw .4s .46s cubic-bezier(.3,0,.2,1) backwards; }
+#pairbox.linked .done::after{ animation:donering .9s .5s cubic-bezier(.16,1,.3,1); }
+@keyframes qrfold{ from{ opacity:1; transform:none; } 60%{ opacity:1; } to{ opacity:0; transform:scale(.3); border-radius:50%; } }
+@keyframes doneland{ from{ opacity:0; transform:scale(.55); } }
+@keyframes donedraw{ from{ opacity:0; stroke-dashoffset:1; } 15%{ opacity:1; } }
+@keyframes donering{ from{ opacity:.9; } to{ opacity:0; transform:scale(1.7); } }
+@keyframes linkedtext{ from{ opacity:0; transform:translateY(8px); } }
 
 .drop{ display:grid; justify-items:center; gap:2px; margin:4px 14px 6px; padding:20px 14px 18px; border-radius:20px; background:var(--fill); text-align:center; cursor:pointer; }
 .drop:hover{ background:var(--hover); }
@@ -192,4 +208,4 @@ legend{ padding:0; color:var(--soft); font-size:12.5px; }
 body.dropping #veil{ display:grid; }
 #veil div{ display:grid; place-content:center; justify-items:center; gap:8px; width:100%; height:100%; border:2px dashed var(--ink); border-radius:24px; font-size:16px; font-weight:600; text-align:center; }
 #veil svg{ width:34px; height:34px; }
-@media (prefers-reduced-motion:reduce){ *{ animation:none !important; transition:none !important; } }
+@media (prefers-reduced-motion:reduce){ *, #pairbox.linked .done::after{ animation:none !important; transition:none !important; } }

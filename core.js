@@ -1694,6 +1694,34 @@ function pairSecret(renew) {
 // السرّ بعد # عشان المتصفّح ما يبعته لـ GitHub ولا لأيّ سيرفر
 const phoneUrl = s => location.href.split("#")[0].replace(/[^/]*$/, "phone.html") + "#k=" + s + (relayHint ? "&r=" + encodeURIComponent(relayHint) : "");
 const pairState = (t, on = false) => { $("pairstate").textContent = t; $("pairstate").classList.toggle("on", on); };
+const LINKED_NOTE = "التلفون مربوط. احكي فيه أو صوّر فاتورة، وبتوصل هون.", LINKED_STAY = 2000, LINKED_LEAVE = 360;
+let linkedTimer = 0;
+const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function resetPair() {
+  clearTimeout(linkedTimer);
+  $("pairbox").getAnimations().forEach(a => a.cancel());
+  $("pairbox").classList.remove("linked");
+}
+function closePair() {
+  resetPair();
+  $("pairbox").hidden = true;
+  $("phone").setAttribute("aria-expanded", false);
+  if ($("pairstate").classList.contains("on")) pairState(LINKED_NOTE, true);
+}
+function phoneLinked(secret) {
+  const box = $("pairbox");
+  if (box.hidden || box.classList.contains("linked") || secret !== pairSecret(false)) return;
+  const tall = box.offsetHeight, hadFocus = box.contains(document.activeElement), at = scrollY;
+  box.classList.add("linked");
+  if (hadFocus) $("phone").focus({ preventScroll: true });
+  if (!calmMotion()) box.animate([{ height: tall + "px" }, { height: box.offsetHeight + "px" }], { duration: 560, easing: "cubic-bezier(.75,0,.15,1)" });
+  scrollTo(0, at);
+  linkedTimer = setTimeout(() => {
+    if (calmMotion()) return closePair();
+    box.animate([{ height: box.offsetHeight + "px", opacity: 1 }, { height: 0, paddingBlock: 0, marginBlock: 0, opacity: 0 }], { duration: LINKED_LEAVE, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" });
+    linkedTimer = setTimeout(closePair, LINKED_LEAVE);
+  }, LINKED_STAY);
+}
 
 // رسالة للتلفون (نتيجة تفريغ الصور مثلاً): ما بتستنّى ردّ
 async function tellPhone(text) {
@@ -1724,6 +1752,7 @@ async function listenPhone() {
         const bytes = await MaliPair.openBytes(key, await MaliPair.download(m.attachment.url));
         const file = new File([bytes], String(p.name || "فاتورة من التلفون.jpg"), { type: p.type || "image/jpeg" });
         pairState(`وصلت صورة من التلفون${p.of > 1 ? ` (${p.i} من ${p.of})` : ""}.`, true);
+        phoneLinked(s);
         if (MALI.onPhoneFiles) MALI.onPhoneFiles([file], { i: p.i, of: p.of });
         else { MALI.showChat(); attachFiles([file]); setC("وصلت صورة من التلفون، انضافت للرسالة."); }
         ack({ photo: true });
@@ -1736,12 +1765,13 @@ async function listenPhone() {
     }
     // بنردّ «وصلني» عشان التلفون ما يكتب ✓ إلّا لمّا الكلام يوصل فعلاً
     ack();
-    if (p.hello) { pairState("التلفون مربوط. احكي فيه أو صوّر فاتورة، وبتوصل هون.", true); return; }
+    if (p.hello) { pairState($("pairbox").hidden ? LINKED_NOTE : "تمّ الربط", true); phoneLinked(s); return; }
     if (!p.text || !String(p.text).trim()) return;
     const a = $("ask");
     a.value = [a.value.trim(), String(p.text).trim()].filter(Boolean).join(" ");
     MALI.showChat(); a.focus();
     pairState("وصل كلام من التلفون.", true);
+    phoneLinked(s);
     setC("وصل كلامك من التلفون. راجعه وابعت.");
   });
 }
@@ -1762,10 +1792,10 @@ async function showPair(renew) {
   listenPhone();
 }
 $("phone").onclick = () => {
-  const open = $("pairbox").hidden;
-  $("pairbox").hidden = !open;
-  $("phone").setAttribute("aria-expanded", open);
-  if (open) showPair(false);
+  if (!$("pairbox").hidden) return closePair();
+  $("pairbox").hidden = false;
+  $("phone").setAttribute("aria-expanded", true);
+  showPair(false);
 };
 $("pairnew").onclick = () => showPair(true);
 $("paircopy").onclick = async () => {
