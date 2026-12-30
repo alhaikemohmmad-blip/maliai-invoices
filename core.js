@@ -548,6 +548,7 @@ async function loadChat() {
 // ---------- خزنة MaliAI بصيغة Obsidian: ذاكرة/ ملاحظاته، ومسودات/ الملفات اللي انقرت مرّة وحدة ----------
 const MEM_DIR = "ذاكرة/", DRAFT_DIR = "مسودات/", CHAT_DIR = DRAFT_DIR + "محادثات/";
 const SHOW_CHATS = 5;      // ponytail: آخر كم محادثة محفوظة بتنذكر بأوّل كل محادثة جديدة، الأقدم بالبحث
+const SHOW_DRAFTS = 10, SHOW_MEMORY = 40;
 const VAULT = new Map();   // path → { path, text, at, + للمسودات: src, meta, hash }
 const INLINE_MEM = 6000;   // ponytail: ذاكرة أصغر من هيك بتنبعت كاملة بأوّل المحادثة، الأكبر فهرس بس وبيقرأ اللي بدّه
 const MAX_NOTE = 20000;    // ponytail: حدّ ملاحظة الذاكرة الوحدة، الأكبر بتنقسم لملاحظات مربوطة
@@ -652,14 +653,16 @@ async function writeNote({ path, content, mode }) {
 // أوّل رسالة بكل محادثة: فهرس الخزنة (والذاكرة كاملة إذا صغيرة)، عشان التعليمات نفسها تضلّ ثابتة بالكاش
 const gist = n => (n.text.split("\n").find(l => l.trim() && !l.startsWith("#")) || "").trim().slice(0, 120);
 const draftLine = n => `- ${n.path} — ${n.meta}, ${n.text.split("\n").length} lines, ${day(n.at)}${n.pics ? ", picture saved (zoom_image)" : ""}`;
+const newest = (list, max) => [...list].sort((a, b) => b.at - a.at).slice(0, max);
+const olderOnes = (list, max, folder) => list.length > max ? ` Latest ${max} of ${list.length}; vault_search in ${folder} finds the older ones by name, number or word.` : "";
 function vaultContext() {
   const all = [...VAULT.values()].sort((a, b) => a.path.localeCompare(b.path, "ar"));
   const mem = all.filter(n => n.path.startsWith(MEM_DIR) && !n.path.startsWith(LESSON_DIR)), drafts = all.filter(n => n.path.startsWith(DRAFT_DIR) && !n.path.startsWith(CHAT_DIR));
   const chats = all.filter(n => n.path.startsWith(CHAT_DIR)).sort((a, b) => b.at - a.at);
   const memText = !mem.length ? "Your memory is empty so far."
     : mem.reduce((a, n) => a + n.text.length, 0) <= INLINE_MEM ? "Your memory notes, in full:\n\n" + mem.map(n => `=== ${n.path}\n${n.text}`).join("\n\n")
-    : "Your memory notes (open them with vault_read):\n" + mem.map(n => `- ${n.path} — ${gist(n)}`).join("\n");
-  const draftText = drafts.length ? "Drafts of files uploaded earlier (read-only; vault_search / vault_read):\n" + drafts.map(draftLine).join("\n") : "No file drafts yet.";
+    : `Your memory notes (open them with vault_read).${olderOnes(mem, SHOW_MEMORY, "ذاكرة")}\n` + newest(mem, SHOW_MEMORY).map(n => `- ${n.path} — ${gist(n)}`).join("\n");
+  const draftText = drafts.length ? `Drafts of files uploaded earlier (read-only; vault_search / vault_read).${olderOnes(drafts, SHOW_DRAFTS, "مسودات")}\n` + newest(drafts, SHOW_DRAFTS).map(draftLine).join("\n") : "No file drafts yet.";
   const chatText = chats.length ? `\n\nEarlier conversations, saved word for word (latest ${Math.min(SHOW_CHATS, chats.length)} of ${chats.length}; vault_search in مسودات finds older ones):\n` +
     chats.slice(0, SHOW_CHATS).map(n => `- ${n.path} — ${gist(n)}`).join("\n") : "";
   return `[Your vault at the start of this conversation]\n${lessonsContext()}${memText}\n\n${draftText}${chatText}`;
