@@ -395,13 +395,15 @@ const VAULT_TOOLS = [
 // الخزنة بتنحطّ بأوّل رسالة بالمحادثة مش بالتعليمات، وآخر السجلّ بينكاش لحاله مع كل نداء
 // كل صفحة بتقدر تثبّت نموذجها (MALI.model): إكسل Sonnet 5.6 من الإعدادات، ووورد Haiku 5.5
 // الكلفة الكبيرة كانت حجم المحادثة (٢٠٠–٧٥٠ ألف توكن بكل نداء، ٤ تشرين ثاني ٢٠٢٦)، فـ:
-// ١) لمّا المحادثة توصل COMPACT_AT، Anthropic بتلخّص القديم بنفسها (compaction) وبنكمّل من الملخّص
 // ٢) آخر المحادثة بينكاش ساعة مش ٥ دقايق: المحاسب بيرجع بعد ربع ساعة، وبدل ما تنكتب المحادثة كلها من جديد بتنقرا من الكاش
 const COMPACT_AT = 80000;   // ponytail: أقلّ إشي 50 ألف؛ أصغر = أرخص بس بينسى التفاصيل أسرع
 const COMPACT_PROMPT = `Summarize the conversation so far inside <summary></summary> tags so the work can continue in a fresh context window.
 Keep: what the accountant asked for (in their Arabic wording), which workbook, sheets, ranges and tables were read or changed and how, numbers and results later turns may need, decisions and preferences the accountant stated, attached files and their vault paths, and anything still pending or promised.
 Leave out raw cell dumps that can be read again with read_range.
 Do not call any tools while writing this summary; respond with text only.`;
+const COMPACT_LATE = 150000, SUMMARY_RETRY = 20000;
+const SUMMARY_START = "Summary of the conversation before this message, whose messages were removed:\n";
+const CARRY_ON = text => `The accountant's current request, word for word: «${text}»\nContinue it from where the summary stops. Do not repeat a step the summary says is done.`;
 const chatModel = c => MALI.model || c.model;
 const chatParams = (c, messages) => {
   // fallbacks بيشتغل على هالنماذج بس (Haiku ما بيدعمه)
@@ -412,7 +414,7 @@ const chatParams = (c, messages) => {
     ...(fb ? { fallbacks: "default" } : {}),
     output_config: { effort: MALI.effort || "medium" },
     cache_control: { type: "ephemeral", ttl: "1h" },
-    context_management: { edits: [{ type: "compact_20260112", trigger: { type: "input_tokens", value: COMPACT_AT }, instructions: COMPACT_PROMPT }] },
+    context_management: { edits: [{ type: "compact_20260112", trigger: { type: "input_tokens", value: COMPACT_LATE }, instructions: COMPACT_PROMPT }] },
     system: [{ type: "text", text: MALI.system, cache_control: { type: "ephemeral", ttl: "1h" } }],
     tools: MALI.tools, messages
   };
@@ -461,6 +463,7 @@ const VAULT_HANDLERS = {
 // ---------- المحادثة ----------
 let CHAT = [];          // سجلّ المحادثة كامل: بينضاف عليه بس، ما بنعدّل اللي قبل
 let UI = [];            // اللي معروض بالشاشة، بينحفظ مع المحادثة
+let shrinkFrom = COMPACT_AT;
 let ctxSent = false;    // فهرس الخزنة انبعت بأوّل رسالة بهالمحادثة؟
 let stopAsked = false, chatAbort = null, chatBusy = false;
 let lastAt = 0;         // وقت آخر طلب بهالمحادثة (١ = محادثة قديمة من قبل هالميزة)
@@ -878,6 +881,33 @@ async function attachmentBlocks(files, c, signal) {
   return { blocks, failed, news, olds, doubts };
 }
 
+async function shrinkChat(c, signal) {
+  const last = CHAT[CHAT.length - 1], ask = { type: "text", text: COMPACT_PROMPT };
+  const messages = last.role === "user" ? [...CHAT.slice(0, -1), { role: "user", content: [...last.content, ask] }] : [...CHAT, { role: "user", content: [ask] }];
+  let summary = "";
+  $("cstatus").textContent = "بلخّص المحادثة الطويلة";
+  try {
+    const { default: Anthropic } = await import(ANTHROPIC_SDK);
+    const client = new Anthropic({ apiKey: c.key, baseURL: c.url || undefined, dangerouslyAllowBrowser: true });
+    const msg = await client.beta.messages.create(chatParams(c, messages), { signal });
+    console.info("MaliAI usage", msg.usage);
+    addSpend(msg.model || chatModel(c), msg.usage);
+    const found = /<summary>([\s\S]*?)<\/summary>/.exec(msg.content.filter(b => b.type === "text").map(b => b.text).join("\n"));
+    if (found) summary = found[1].trim();
+  } catch (e) { console.warn("MaliAI summary", e); }
+  if (signal.aborted) return false;
+  if (!summary) { shrinkFrom = chatSize + SUMMARY_RETRY; return false; }
+  CHAT = [{ role: "user", content: [{ type: "text", text: SUMMARY_START + summary }] }];
+  ctxSent = false; chatSize = 0; shrinkFrom = COMPACT_AT;
+  say("step", "🗜️ المحادثة طوّلت، فلخّصت القديم منها عشان تضلّ رخيصة. الملفّات والذاكرة محفوظين.");
+  saveChat();
+  return true;
+}
+function endsClean() {
+  const last = CHAT[CHAT.length - 1];
+  return !!last && last.role === "assistant" && !last.content.some(b => b.type === "tool_use");
+}
+
 async function chatSend() {
   const spendAtStart = readSpend().usd;   // «هالطلب» بيشمل كل إشي: قراءة المرفقات، البحث القانوني، وكل خطوة
   const files = attached;
@@ -903,6 +933,7 @@ async function chatSend() {
   $("send").hidden = true; $("stop").hidden = false; $("cstatus").classList.add("busy"); stopAsked = false;
   chatAbort = new AbortController();
   await inTime(learnBefore(heard).catch(e => console.warn("MaliAI learn", e)));
+  if (chatSize >= shrinkFrom && endsClean()) await shrinkChat(c, chatAbort.signal);
   // فهرس الخزنة قبل مرفقات هالرسالة، عشان ما تنذكر مرّتين
   const ctx = ctxSent ? [] : [{ type: "text", text: vaultContext() +
     (prevChat ? `\n\nThe previous conversation is saved as ${prevChat}; read it with vault_read only if the request refers to earlier work.` : "") }];
@@ -986,6 +1017,12 @@ async function chatSend() {
       }
       CHAT.push({ role: "user", content: results });
       saveChat();
+      if (!stopAsked && chatSize >= shrinkFrom && await shrinkChat(c, chatAbort.signal)) {
+        if (MALI.learn) lessonsSent = pickLessons().map(lessonMark);
+        CHAT[0].content.push({ type: "text", text: vaultContext() }, { type: "text", text: CARRY_ON(text) + await MALI.contextNote() });
+        ctxSent = true;
+        saveChat();
+      }
     }
   } catch (e) {
     let m = e && e.message || String(e);
@@ -1073,7 +1110,7 @@ function repairChat() {
   return fixed;
 }
 
-function clearChat() { CHAT = []; UI = []; ctxSent = false; lessonsSent = []; chatSize = 0; staleChat = false; $("chat").innerHTML = ""; $("cstatus").textContent = ""; $("empty").hidden = false; }
+function clearChat() { CHAT = []; UI = []; shrinkFrom = COMPACT_AT; ctxSent = false; lessonsSent = []; chatSize = 0; staleChat = false; $("chat").innerHTML = ""; $("cstatus").textContent = ""; $("empty").hidden = false; }
 async function archiveChat() {
   const items = UI.filter(it => ["me", "ai", "step", "err"].includes(it.cls) && String(it.text || "").trim());
   const asks = items.filter(it => it.cls === "me");
