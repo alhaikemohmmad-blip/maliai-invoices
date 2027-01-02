@@ -373,11 +373,12 @@ async function fileHash(file) {
 const day = t => new Date(t).toISOString().slice(0, 10);
 const MAX_STEPS = 30;     // ponytail: حدّ خطوات الطلب الواحد، زيده إذا الطلبات الكبيرة بتوقف قبل ما تخلص
 const MAX_READ_LINES = 400, MAX_READ_CHARS = 30000;   // حدّ قراءة الخزنة بالنداء الواحد
+const LIST_PAGE = 50;
 const MAX_HITS = 60;      // حدّ نتائج البحث بالخزنة
 const VAULT_TOOLS = [
-  { name: "vault_search", description: `Search your vault (memory notes and file drafts) for a name, number or word; several words must all appear on the same line. Arabic letter forms and Arabic-Indic digits match their plain forms. Returns up to ${MAX_HITS} matching lines grouped by note with their line numbers; for Excel drafts each group also gives the sheet and its header row.`,
+  { name: "vault_search", description: `Search your vault (memory notes and file drafts) for a name, number or word; several words must all appear on the same line. Arabic letter forms and Arabic-Indic digits match their plain forms. Returns up to ${MAX_HITS} matching lines grouped by note with their line numbers; for Excel drafts each group also gives the sheet and its header row. Leave query out to list what the folder holds instead, newest first with the date each was saved, ${LIST_PAGE} at a time (continue from next_from).`,
     input_schema: { type: "object", properties: {
-      query: { type: "string" }, folder: { type: "string", enum: ["ذاكرة", "مسودات"], description: "Optional: search one folder only" } }, required: ["query"] } },
+      query: { type: "string", description: "Leave out to list" }, folder: { type: "string", enum: ["ذاكرة", "مسودات", "مسودات/محادثات"], description: "Optional: one folder only. A list of مسودات holds uploaded files; saved conversations are under مسودات/محادثات" }, from: { type: "integer", description: "Listing only: the next_from of the previous page" } } } },
   { name: "vault_read", description: `Read a note or draft from your vault, whole or a range of lines (at most ${MAX_READ_LINES} lines per call; continue from next_from). Also returns the note's [[links]] and the notes that link to it.`,
     input_schema: { type: "object", properties: {
       path: { type: "string", description: "e.g. ذاكرة/الشركة.md or مسودات/كشف البنك.xlsx.md" }, from_line: { type: "integer" }, lines: { type: "integer" } }, required: ["path"] } },
@@ -421,7 +422,7 @@ const chatParams = (c, messages) => {
 };
 
 const VAULT_LABELS = {
-  vault_search: a => `بدوّر بالخزنة عن «${a.query}»`, vault_read: a => `بقرأ ${a.path}${a.from_line > 1 ? " من سطر " + a.from_line : ""}`,
+  vault_search: a => searchTerms(a.query).length ? `بدوّر بالخزنة عن «${a.query}»` : `بشوف قائمة ${String(a.folder || "الخزنة").split("/").pop()}`, vault_read: a => `بقرأ ${a.path}${a.from_line > 1 ? " من سطر " + a.from_line : ""}`,
   vault_write: a => `${a.mode === "append" ? "زدت على" : "حفظت"} ${a.path}`, vault_delete: a => `مسحت ${a.path}`,
   zoom_image: a => `بكبّر ${title(String(a.path || ""))}${a.page > 1 ? " صفحة " + a.page : ""}${a.w != null && a.w < 1 ? " (جزء منها)" : ""}`
 };
@@ -447,7 +448,7 @@ const VAULT_HANDLERS = {
     }
     return { __blocks: [imgBlock(url), { type: "text", text: `${n.path}, page ${page}` + (w < 1 || h < 1 ? `, region x=${x} y=${y} w=${w} h=${h}` : ", whole page") }] };
   },
-  vault_search: ({ query, folder }) => searchVault(query, folder),
+  vault_search: ({ query, folder, from }) => searchTerms(query).length ? searchVault(query, folder) : listVault(folder, from),
   vault_read: readNote,
   vault_write: writeNote,
   vault_delete: async ({ path }) => {
@@ -599,8 +600,15 @@ async function loadVault() {
 const norm = s => String(s).normalize("NFKC").toLowerCase()
   .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
   .replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه");
+const searchTerms = query => norm(query || "").split(/\s+/).filter(Boolean);
+function listVault(folder, from) {
+  const all = newest([...VAULT.values()].filter(n => !n.path.startsWith(LESSON_ARCHIVE) && (!folder || n.path.startsWith(folder + "/")) && (folder + "/" !== DRAFT_DIR || !n.path.startsWith(CHAT_DIR))), VAULT.size);
+  const start = Math.max(1, Math.floor(from) || 1), page = all.slice(start - 1, start - 1 + LIST_PAGE), next = start + page.length;
+  return { today: day(Date.now()), total: all.length, from: start, ...(page.length && next <= all.length ? { next_from: next } : {}),
+    files: page.map(n => n.path.startsWith(DRAFT_DIR) && !n.path.startsWith(CHAT_DIR) ? draftLine(n) : `- ${n.path} — ${gist(n)}, ${day(n.at)}`) };
+}
 function searchVault(query, folder) {
-  const terms = norm(query || "").split(/\s+/).filter(Boolean);
+  const terms = searchTerms(query);
   if (!terms.length) throw new Error("query is empty");
   const has = s => { const x = norm(s); return terms.every(t => x.includes(t)); };
   const notes = [];
@@ -657,7 +665,7 @@ async function writeNote({ path, content, mode }) {
 const gist = n => (n.text.split("\n").find(l => l.trim() && !l.startsWith("#")) || "").trim().slice(0, 120);
 const draftLine = n => `- ${n.path} — ${n.meta}, ${n.text.split("\n").length} lines, ${day(n.at)}${n.pics ? ", picture saved (zoom_image)" : ""}`;
 const newest = (list, max) => [...list].sort((a, b) => b.at - a.at).slice(0, max);
-const olderOnes = (list, max, folder) => list.length > max ? ` Latest ${max} of ${list.length}; vault_search in ${folder} finds the older ones by name, number or word.` : "";
+const olderOnes = (list, max, folder) => list.length > max ? ` Latest ${max} of ${list.length}; vault_search in ${folder} finds the older ones by name, number or word, or lists them without a query.` : "";
 function vaultContext() {
   const all = [...VAULT.values()].sort((a, b) => a.path.localeCompare(b.path, "ar"));
   const mem = all.filter(n => n.path.startsWith(MEM_DIR) && !n.path.startsWith(LESSON_DIR)), drafts = all.filter(n => n.path.startsWith(DRAFT_DIR) && !n.path.startsWith(CHAT_DIR));
@@ -666,7 +674,7 @@ function vaultContext() {
     : mem.reduce((a, n) => a + n.text.length, 0) <= INLINE_MEM ? "Your memory notes, in full:\n\n" + mem.map(n => `=== ${n.path}\n${n.text}`).join("\n\n")
     : `Your memory notes (open them with vault_read).${olderOnes(mem, SHOW_MEMORY, "ذاكرة")}\n` + newest(mem, SHOW_MEMORY).map(n => `- ${n.path} — ${gist(n)}`).join("\n");
   const draftText = drafts.length ? `Drafts of files uploaded earlier (read-only; vault_search / vault_read).${olderOnes(drafts, SHOW_DRAFTS, "مسودات")}\n` + newest(drafts, SHOW_DRAFTS).map(draftLine).join("\n") : "No file drafts yet.";
-  const chatText = chats.length ? `\n\nEarlier conversations, saved word for word (latest ${Math.min(SHOW_CHATS, chats.length)} of ${chats.length}; vault_search in مسودات finds older ones):\n` +
+  const chatText = chats.length ? `\n\nEarlier conversations, saved word for word (latest ${Math.min(SHOW_CHATS, chats.length)} of ${chats.length}; vault_search in مسودات/محادثات finds or lists older ones):\n` +
     chats.slice(0, SHOW_CHATS).map(n => `- ${n.path} — ${gist(n)}`).join("\n") : "";
   return `[Your vault at the start of this conversation]\n${lessonsContext()}${memText}\n\n${draftText}${chatText}`;
 }
